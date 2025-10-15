@@ -1,0 +1,1530 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tableau de Bord - Évolution des Forêts</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --primary-color: #2c5530;
+            --secondary-color: #4a7c59;
+            --accent-color: #8fbc8f;
+            --light-bg: #f8f9fa;
+            --dark-bg: #343a40;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--light-bg);
+            color: #333;
+        }
+
+        .dashboard-header {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            color: white;
+            padding: 2rem 0;
+            margin-bottom: 2rem;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .card {
+            border: none;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            transition: transform 0.3s ease;
+            margin-bottom: 1.5rem;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+        }
+
+        .card-header {
+            background-color: var(--primary-color);
+            color: white;
+            border-radius: 10px 10px 0 0 !important;
+            font-weight: 600;
+        }
+
+        .stat-card {
+            text-align: center;
+            padding: 1.5rem;
+        }
+
+        .stat-card i {
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+            color: var(--secondary-color);
+        }
+
+        .stat-value {
+            font-size: 2rem;
+            font-weight: 700;
+            color: var(--primary-color);
+        }
+
+        .stat-label {
+            font-size: 0.9rem;
+            color: #6c757d;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .filter-section {
+            background-color: white;
+            padding: 1.5rem;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            margin-bottom: 2rem;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin-bottom: 1.5rem;
+        }
+
+        .table-responsive {
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .table th {
+            background-color: var(--primary-color);
+            color: white;
+        }
+
+        .positive {
+            color: #28a745;
+        }
+
+        .negative {
+            color: #dc3545;
+        }
+
+        footer {
+            background-color: var(--dark-bg);
+            color: white;
+            padding: 1.5rem 0;
+            margin-top: 3rem;
+        }
+
+        .navbar-brand {
+            font-weight: 700;
+        }
+
+        .nav-link {
+            font-weight: 500;
+        }
+
+        .btn-primary {
+            background-color: var(--secondary-color);
+            border-color: var(--secondary-color);
+        }
+
+        .btn-primary:hover {
+            background-color: #3a6b47;
+            border-color: #3a6b47;
+        }
+
+        .forest-bg {
+            background-color: rgba(143, 188, 143, 0.1);
+            border-left: 4px solid var(--accent-color);
+        }
+
+        .progress {
+            height: 10px;
+        }
+
+        .progress-bar-forest {
+            background-color: var(--secondary-color);
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark" style="background-color: var(--primary-color);">
+        <div class="container">
+            <a class="navbar-brand" href="#">
+                <i class="fas fa-tree me-2"></i>Évolution des Forêts
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link active" href="#"><i class="fas fa-home me-1"></i> Accueil</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#stats"><i class="fas fa-chart-bar me-1"></i> Statistiques</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#foret"><i class="fas fa-tree me-1"></i> Données Forêt</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#communes"><i class="fas fa-table me-1"></i> Communes</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Header -->
+    <header class="dashboard-header">
+        <div class="container text-center">
+            <h1 class="display-4 fw-bold">Évolution des Forêts 1990-2019</h1>
+            <p class="lead">Analyse de l'évolution des surfaces forestières dans les communes du Sud-Est de la France</p>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <div class="container">
+        <!-- Filtres -->
+        <div class="filter-section">
+            <div class="row">
+                <div class="col-md-3 mb-3">
+                    <label for="populationFilter" class="form-label">Population</label>
+                    <select id="populationFilter" class="form-select">
+                        <option value="all">Toutes</option>
+                        <option value="small">Moins de 1 000 hab.</option>
+                        <option value="medium">1 000 à 10 000 hab.</option>
+                        <option value="large">Plus de 10 000 hab.</option>
+                    </select>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label for="superficieFilter" class="form-label">Superficie</label>
+                    <select id="superficieFilter" class="form-select">
+                        <option value="all">Toutes</option>
+                        <option value="small">Moins de 1 000 ha</option>
+                        <option value="medium">1 000 à 5 000 ha</option>
+                        <option value="large">Plus de 5 000 ha</option>
+                    </select>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label for="foretFilter" class="form-label">Évolution Forêt</label>
+                    <select id="foretFilter" class="form-select">
+                        <option value="all">Toutes</option>
+                        <option value="positive">Augmentation</option>
+                        <option value="negative">Diminution</option>
+                        <option value="stable">Stable (-1% à 1%)</option>
+                    </select>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label for="searchCommune" class="form-label">Recherche</label>
+                    <input type="text" id="searchCommune" class="form-control" placeholder="Nom de la commune...">
+                </div>
+            </div>
+            <div class="row mt-2">
+                <div class="col-12 text-end">
+                    <button id="resetFilters" class="btn btn-outline-secondary">
+                        <i class="fas fa-redo me-1"></i> Réinitialiser
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cartes de statistiques -->
+        <div class="row" id="stats">
+            <div class="col-md-3">
+                <div class="card stat-card forest-bg">
+                    <i class="fas fa-tree"></i>
+                    <div class="stat-value" id="totalPopulation">0</div>
+                    <div class="stat-label">Population totale</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card stat-card forest-bg">
+                    <i class="fas fa-seedling"></i>
+                    <div class="stat-value" id="communesAugmentation">0</div>
+                    <div class="stat-label">Communes avec + de forêt</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card stat-card forest-bg">
+                    <i class="fas fa-chart-line"></i>
+                    <div class="stat-value" id="avgForetChange">0%</div>
+                    <div class="stat-label">Évolution forêt moyenne</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card stat-card forest-bg">
+                    <i class="fas fa-map-marked-alt"></i>
+                    <div class="stat-value" id="communeCount">0</div>
+                    <div class="stat-label">Communes analysées</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Graphiques -->
+        <div class="row mt-4">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header">
+                        <i class="fas fa-chart-pie me-2"></i>Répartition par évolution forestière
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container">
+                            <canvas id="foretDistributionChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header">
+                        <i class="fas fa-chart-bar me-2"></i>Top 10 des communes avec plus de forêt
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container">
+                            <canvas id="topForetChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section dédiée à la forêt -->
+        <div class="row mt-4" id="foret">
+            <div class="col-md-8">
+                <div class="card">
+                    <div class="card-header">
+                        <i class="fas fa-map me-2"></i>Évolution forestière par commune
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container" style="height: 400px;">
+                            <canvas id="foretEvolutionChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-header">
+                        <i class="fas fa-info-circle me-2"></i>Indicateurs Forestiers
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-4">
+                            <h6>Évolution moyenne de la forêt</h6>
+                            <div class="progress mb-2">
+                                <div id="foretProgress" class="progress-bar progress-bar-forest" role="progressbar"></div>
+                            </div>
+                            <small id="foretProgressText" class="text-muted">0%</small>
+                        </div>
+
+                        <div class="mb-4">
+                            <h6>Communes avec augmentation</h6>
+                            <div class="d-flex justify-content-between">
+                                <span id="communesAugmentationCount">0</span>
+                                <span>/</span>
+                                <span id="totalCommunesCount">0</span>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <h6>Plus forte augmentation</h6>
+                            <p class="mb-1" id="maxIncreaseCommune">-</p>
+                            <span id="maxIncreaseValue" class="positive">0%</span>
+                        </div>
+
+                        <div>
+                            <h6>Plus forte diminution</h6>
+                            <p class="mb-1" id="maxDecreaseCommune">-</p>
+                            <span id="maxDecreaseValue" class="negative">0%</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tableau des communes -->
+        <div class="row mt-4" id="communes">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <span><i class="fas fa-table me-2"></i>Données détaillées par commune</span>
+                        <div>
+                            <span class="badge bg-primary" id="displayedCount">0</span> communes affichées
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-striped table-hover" id="communesTable">
+                                <thead>
+                                    <tr>
+                                        <th>Code INSEE</th>
+                                        <th>Commune</th>
+                                        <th>Population</th>
+                                        <th>Superficie (ha)</th>
+                                        <th>Évolution Forêt</th>
+                                        <th>Évolution Urbaine</th>
+                                        <th>Évolution Agricole</th>
+                                        <th>Détail</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="communesTableBody">
+                                    <!-- Les données seront insérées ici par JavaScript -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="mt-5">
+        <div class="container">
+            <div class="row">
+                <div class="col-md-6">
+                    <h5>À propos de ce tableau de bord</h5>
+                    <p>Ce tableau de bord présente l'évolution des surfaces forestières entre 1990 et 2019 dans les communes du Sud-Est de la France. Les données proviennent de l'analyse des changements d'occupation des sols.</p>
+                </div>
+                <div class="col-md-3">
+                    <h5>Sources</h5>
+                    <ul class="list-unstyled">
+                        <li><a href="#" class="text-light">INSEE</a></li>
+                        <li><a href="#" class="text-light">IGN</a></li>
+                        <li><a href="#" class="text-light">Corine Land Cover</a></li>
+                    </ul>
+                </div>
+                <div class="col-md-3">
+                    <h5>Méthodologie</h5>
+                    <ul class="list-unstyled">
+                        <li>Période: 1990-2019</li>
+                        <li>Données: Occupation des sols</li>
+                        <li>Région: Sud-Est France</li>
+                    </ul>
+                </div>
+            </div>
+            <hr class="my-4" style="border-color: rgba(255,255,255,0.1);">
+            <div class="text-center">
+                <p>&copy; 2025 Observatoire des Forêts. Tous droits réservés.</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
+
+    <!-- Script principal -->
+    <script>
+        // Données des communes
+            const communesData = [
+            {code_insee: "83101", population: 1889, superficie: 3560, nom_offici: "Ramatuelle", Urbain_1990_2019: 17.56, Agricole_1990_2019: -5.21, foret_1990_2019: -10.62},
+            {code_insee: "13056", population: 48818, superficie: 7140, nom_offici: "Martigues", Urbain_1990_2019: 3.55, Agricole_1990_2019: 5.2, foret_1990_2019: -9.46},
+            {code_insee: "13001", population: 147933, superficie: 18610, nom_offici: "Aix-en-Provence", Urbain_1990_2019: 5.56, Agricole_1990_2019: -0.42, foret_1990_2019: -6.8},
+            {code_insee: "5159", population: 81, superficie: 990, nom_offici: "Saléon", Urbain_1990_2019: 6.73, Agricole_1990_2019: 16.36, foret_1990_2019: -26.64},
+            {code_insee: "5166", population: 1303, superficie: 1860, nom_offici: "Serres", Urbain_1990_2019: 13.15, Agricole_1990_2019: 3.78, foret_1990_2019: -16.39},
+            {code_insee: "84013", population: 308, superficie: 260, nom_offici: "Beaumettes", Urbain_1990_2019: 21.51, Agricole_1990_2019: -4.58, foret_1990_2019: -28.36},
+            {code_insee: "4193", population: 195, superficie: 20560, nom_offici: "Saint-Paul-sur-Ubaye", Urbain_1990_2019: 3.29, Agricole_1990_2019: 0.29, foret_1990_2019: -14.74},
+            {code_insee: "84043", population: 8888, superficie: 1660, nom_offici: "Entraigues-sur-la-Sorgue", Urbain_1990_2019: 12.48, Agricole_1990_2019: -12.8, foret_1990_2019: -2.53},
+            {code_insee: "6029", population: 74040, superficie: 1960, nom_offici: "Cannes", Urbain_1990_2019: -4.45, Agricole_1990_2019: 5.5, foret_1990_2019: -7.12},
+            {code_insee: "83129", population: 36843, superficie: 2660, nom_offici: "Six-Fours-les-Plages", Urbain_1990_2019: 6.38, Agricole_1990_2019: 3.93, foret_1990_2019: -11.78},
+            {code_insee: "6163", population: 1898, superficie: 17750, nom_offici: "Tende", Urbain_1990_2019: 3.72, Agricole_1990_2019: 1.18, foret_1990_2019: -6.94},
+            {code_insee: "13055", population: 877215, superficie: 24060, nom_offici: "Marseille", Urbain_1990_2019: 17.93, Agricole_1990_2019: 1.04, foret_1990_2019: -17.88},
+            {code_insee: "6106", population: 557, superficie: 650, nom_offici: "Roquestéron", Urbain_1990_2019: 38.07, Agricole_1990_2019: 0.63, foret_1990_2019: -39.93},
+            {code_insee: "84129", population: 19030, superficie: 3340, nom_offici: "Sorgues", Urbain_1990_2019: 20.42, Agricole_1990_2019: -12.46, foret_1990_2019: -6.13},
+            {code_insee: "83038", population: 476, superficie: 4090, nom_offici: "Châteaudouble", Urbain_1990_2019: 8.88, Agricole_1990_2019: 7.84, foret_1990_2019: -19.83},
+            {code_insee: "26048", population: 76, superficie: 900, nom_offici: "Bénivay-Ollon", Urbain_1990_2019: 4.29, Agricole_1990_2019: 8.64, foret_1990_2019: -12.36},
+            {code_insee: "6107", population: 66, superficie: 2380, nom_offici: "La Roque-en-Provence", Urbain_1990_2019: 3.44, Agricole_1990_2019: 3.33, foret_1990_2019: -9},
+            {code_insee: "83060", population: 501, superficie: 4080, nom_offici: "Fox-Amphoux", Urbain_1990_2019: 8.39, Agricole_1990_2019: 3.91, foret_1990_2019: -12.58},
+            {code_insee: "83032", population: 3407, superficie: 3580, nom_offici: "Carcès", Urbain_1990_2019: 15.09, Agricole_1990_2019: -11.13, foret_1990_2019: -6.54},
+            {code_insee: "83102", population: 2403, superficie: 3530, nom_offici: "Régusse", Urbain_1990_2019: 15.66, Agricole_1990_2019: -0.35, foret_1990_2019: -15.69},
+            {code_insee: "4230", population: 3151, superficie: 12780, nom_offici: "Valensole", Urbain_1990_2019: 5.36, Agricole_1990_2019: 8.53, foret_1990_2019: -13.65},
+            {code_insee: "4234", population: 226, superficie: 2280, nom_offici: "Venterol", Urbain_1990_2019: 3.32, Agricole_1990_2019: 30.43, foret_1990_2019: -35.72},
+            {code_insee: "4112", population: 22807, superficie: 5670, nom_offici: "Manosque", Urbain_1990_2019: 9.2, Agricole_1990_2019: 2.33, foret_1990_2019: -12.66},
+            {code_insee: "38522", population: 167, superficie: 7260, nom_offici: "Valjouffrey", Urbain_1990_2019: 0, Agricole_1990_2019: -2, foret_1990_2019: -3},
+            {code_insee: "13021", population: 5717, superficie: 1010, nom_offici: "Carry-le-Rouet", Urbain_1990_2019: -8.36, Agricole_1990_2019: 0.94, foret_1990_2019: 8.47},
+            {code_insee: "5169", population: 49, superficie: 1390, nom_offici: "Sorbiers", Urbain_1990_2019: 7.77, Agricole_1990_2019: 7.18, foret_1990_2019: -13.95},
+            {code_insee: "83096", population: 1564, superficie: 2120, nom_offici: "Pourcieux", Urbain_1990_2019: 14.55, Agricole_1990_2019: -11.04, foret_1990_2019: -2.57},
+            {code_insee: "5086", population: 104, superficie: 2700, nom_offici: "Montjay", Urbain_1990_2019: 5.56, Agricole_1990_2019: 7.02, foret_1990_2019: -13.67},
+            {code_insee: "4176", population: 115, superficie: 1370, nom_offici: "Sainte-Croix-du-Verdon", Urbain_1990_2019: 7.6, Agricole_1990_2019: 9.28, foret_1990_2019: -17.54},
+            {code_insee: "5028", population: 171, superficie: 1220, nom_offici: "Chabestan", Urbain_1990_2019: 7.05, Agricole_1990_2019: 7.68, foret_1990_2019: -18.38},
+            {code_insee: "26091", population: 43, superficie: 2420, nom_offici: "Chauvac-Laux-Montaux", Urbain_1990_2019: 2.43, Agricole_1990_2019: 32.38, foret_1990_2019: -36.81},
+            {code_insee: "5095", population: 306, superficie: 2150, nom_offici: "Le Noyer", Urbain_1990_2019: 4.36, Agricole_1990_2019: 11.93, foret_1990_2019: -18.46},
+            {code_insee: "6027", population: 52852, superficie: 1800, nom_offici: "Cagnes-sur-Mer", Urbain_1990_2019: -8.66, Agricole_1990_2019: 6.1, foret_1990_2019: -0.36},
+            {code_insee: "4017", population: 102, superficie: 3450, nom_offici: "Auzet", Urbain_1990_2019: 2.16, Agricole_1990_2019: 3.16, foret_1990_2019: -9.09},
+            {code_insee: "83048", population: 3832, superficie: 2230, nom_offici: "La Croix-Valmer", Urbain_1990_2019: 5.95, Agricole_1990_2019: -0.17, foret_1990_2019: -7.31},
+            {code_insee: "5091", population: 39, superficie: 1050, nom_offici: "Moydans", Urbain_1990_2019: 2.79, Agricole_1990_2019: 5.36, foret_1990_2019: -9.15},
+            {code_insee: "26075", population: 24, superficie: 940, nom_offici: "La Charce", Urbain_1990_2019: 1.12, Agricole_1990_2019: 10.05, foret_1990_2019: -14.28},
+            {code_insee: "5046", population: 6387, superficie: 3640, nom_offici: "Embrun", Urbain_1990_2019: 6.95, Agricole_1990_2019: -3.68, foret_1990_2019: -2.09},
+            {code_insee: "6017", population: 260, superficie: 2140, nom_offici: "Bézaudun-les-Alpes", Urbain_1990_2019: 6.7, Agricole_1990_2019: 3.11, foret_1990_2019: -11.42},
+            {code_insee: "13026", population: 18364, superficie: 3160, nom_offici: "Châteauneuf-les-Martigues", Urbain_1990_2019: 6, Agricole_1990_2019: 6.38, foret_1990_2019: -4.52},
+            {code_insee: "4093", population: 59, superficie: 1370, nom_offici: "Gigors", Urbain_1990_2019: 4.65, Agricole_1990_2019: 13.55, foret_1990_2019: -19.19},
+            {code_insee: "84074", population: 2273, superficie: 2660, nom_offici: "Mérindol", Urbain_1990_2019: 5.77, Agricole_1990_2019: 14.28, foret_1990_2019: -23.84},
+            {code_insee: "6040", population: 63, superficie: 2990, nom_offici: "Châteauneuf-d'Entraunes", Urbain_1990_2019: 2.02, Agricole_1990_2019: 0.51, foret_1990_2019: -1.54},
+            {code_insee: "6057", population: 2563, superficie: 1070, nom_offici: "L'Escarène", Urbain_1990_2019: 22.93, Agricole_1990_2019: 2.93, foret_1990_2019: -26.57},
+            {code_insee: "4154", population: 95, superficie: 1410, nom_offici: "Pontis", Urbain_1990_2019: 8.11, Agricole_1990_2019: 11.85, foret_1990_2019: -24.7},
+            {code_insee: "83152", population: 644, superficie: 680, nom_offici: "Rayol-Canadel-sur-Mer", Urbain_1990_2019: 12.19, Agricole_1990_2019: 0, foret_1990_2019: -16.04},
+            {code_insee: "30336", population: 1376, superficie: 1430, nom_offici: "Vallabrègues", Urbain_1990_2019: 50.33, Agricole_1990_2019: -33.56, foret_1990_2019: -6.67},
+            {code_insee: "4179", population: 107, superficie: 3890, nom_offici: "Saint-Geniez", Urbain_1990_2019: 2.45, Agricole_1990_2019: 2.98, foret_1990_2019: -6.81},
+            {code_insee: "84130", population: 111, superficie: 680, nom_offici: "Suzette", Urbain_1990_2019: 14.1, Agricole_1990_2019: -15.28, foret_1990_2019: 1.18},
+            {code_insee: "26199", population: 27, superficie: 1120, nom_offici: "Montferrand-la-Fare", Urbain_1990_2019: 4.46, Agricole_1990_2019: -7.44, foret_1990_2019: 0.07},
+            {code_insee: "4020", population: 124, superficie: 5900, nom_offici: "Barles", Urbain_1990_2019: 0.28, Agricole_1990_2019: 0.46, foret_1990_2019: -3.57},
+            {code_insee: "83118", population: 36632, superficie: 8960, nom_offici: "Saint-Raphaël", Urbain_1990_2019: 17.65, Agricole_1990_2019: 2.91, foret_1990_2019: -23.31},
+            {code_insee: "13119", population: 6872, superficie: 350, nom_offici: "Carnoux-en-Provence", Urbain_1990_2019: -18.63, Agricole_1990_2019: 0, foret_1990_2019: 12.63},
+            {code_insee: "5004", population: 966, superficie: 5070, nom_offici: "Ancelle", Urbain_1990_2019: 6.96, Agricole_1990_2019: 15.71, foret_1990_2019: -28.14},
+            {code_insee: "5146", population: 135, superficie: 5940, nom_offici: "Saint-Julien-en-Beauchêne", Urbain_1990_2019: 4.13, Agricole_1990_2019: 7.77, foret_1990_2019: -12.59},
+            {code_insee: "4050", population: 25, superficie: 1370, nom_offici: "Châteaufort", Urbain_1990_2019: 2.01, Agricole_1990_2019: 12.78, foret_1990_2019: -18.05},
+            {code_insee: "5122", population: 896, superficie: 4050, nom_offici: "La Roche-de-Rame", Urbain_1990_2019: 13.76, Agricole_1990_2019: 5.94, foret_1990_2019: -31.84},
+            {code_insee: "4161", population: 323, superficie: 12770, nom_offici: "Méolans-Revel", Urbain_1990_2019: 2.56, Agricole_1990_2019: 3.34, foret_1990_2019: -10.01},
+            {code_insee: "5090", population: 207, superficie: 5280, nom_offici: "La Motte-en-Champsaur", Urbain_1990_2019: 2.56, Agricole_1990_2019: 8.2, foret_1990_2019: -19.07},
+            {code_insee: "84087", population: 29357, superficie: 7420, nom_offici: "Orange", Urbain_1990_2019: 14.23, Agricole_1990_2019: -7.05, foret_1990_2019: -8.8},
+            {code_insee: "26361", population: 134, superficie: 4150, nom_offici: "Valdrôme", Urbain_1990_2019: 0, Agricole_1990_2019: -5, foret_1990_2019: 6},
+            {code_insee: "6088", population: 353701, superficie: 7190, nom_offici: "Nice", Urbain_1990_2019: -0.53, Agricole_1990_2019: 4.93, foret_1990_2019: -7.64},
+            {code_insee: "6016", population: 553, superficie: 7570, nom_offici: "Beuil", Urbain_1990_2019: 2.63, Agricole_1990_2019: 1.6, foret_1990_2019: -3.94},
+            {code_insee: "4133", population: 238, superficie: 3720, nom_offici: "Moriez", Urbain_1990_2019: 3.8, Agricole_1990_2019: 7.43, foret_1990_2019: -11.52},
+            {code_insee: "83053", population: 2406, superficie: 4200, nom_offici: "Évenos", Urbain_1990_2019: 12.27, Agricole_1990_2019: 9.73, foret_1990_2019: -22.45},
+            {code_insee: "38241", population: 14, superficie: 1100, nom_offici: "Monestier-d'Ambel", Urbain_1990_2019: 7.69, Agricole_1990_2019: 7.69, foret_1990_2019: -28.92},
+            {code_insee: "13002", population: 21404, superficie: 5030, nom_offici: "Allauch", Urbain_1990_2019: 12.59, Agricole_1990_2019: 7.26, foret_1990_2019: -20.87},
+            {code_insee: "83105", population: 51, superficie: 1350, nom_offici: "Riboux", Urbain_1990_2019: 2.25, Agricole_1990_2019: 8.48, foret_1990_2019: -10.73},
+            {code_insee: "13090", population: 125, superficie: 1760, nom_offici: "Saint-Antonin-sur-Bayon", Urbain_1990_2019: 5.65, Agricole_1990_2019: 5.88, foret_1990_2019: -11.53},
+            {code_insee: "84060", population: 30, superficie: 2180, nom_offici: "Lagarde-d'Apt", Urbain_1990_2019: 5.11, Agricole_1990_2019: 2.74, foret_1990_2019: -9.85},
+            {code_insee: "4086", population: 293, superficie: 1740, nom_offici: "Faucon-de-Barcelonnette", Urbain_1990_2019: 6.35, Agricole_1990_2019: -7.89, foret_1990_2019: 1.38},
+            {code_insee: "13071", population: 22423, superficie: 3370, nom_offici: "Les Pennes-Mirabeau", Urbain_1990_2019: 2.53, Agricole_1990_2019: 7.84, foret_1990_2019: -10.37},
+            {code_insee: "84048", population: 73, superficie: 820, nom_offici: "Gignac", Urbain_1990_2019: 5.1, Agricole_1990_2019: 26.71, foret_1990_2019: -33.02},
+            {code_insee: "5174", population: 610, superficie: 4480, nom_offici: "Val-des-Prés", Urbain_1990_2019: 9.36, Agricole_1990_2019: 2.98, foret_1990_2019: -15.52},
+            {code_insee: "6149", population: 10485, superficie: 1490, nom_offici: "La Trinité", Urbain_1990_2019: 17.32, Agricole_1990_2019: 4.22, foret_1990_2019: -23.04},
+            {code_insee: "5104", population: 337, superficie: 1380, nom_offici: "Poligny", Urbain_1990_2019: 9.69, Agricole_1990_2019: 28.03, foret_1990_2019: -38.46},
+            {code_insee: "6004", population: 76612, superficie: 2650, nom_offici: "Antibes", Urbain_1990_2019: -15.49, Agricole_1990_2019: 8.65, foret_1990_2019: 4.45},
+            {code_insee: "38237", population: 192, superficie: 1460, nom_offici: "Mizoën", Urbain_1990_2019: 5, Agricole_1990_2019: 0, foret_1990_2019: -40},
+            {code_insee: "4211", population: 179, superficie: 1980, nom_offici: "Sourribes", Urbain_1990_2019: 3.23, Agricole_1990_2019: 15.63, foret_1990_2019: -20.93},
+            {code_insee: "26286", population: 24, superficie: 940, nom_offici: "Roussieux", Urbain_1990_2019: 4.07, Agricole_1990_2019: 10.76, foret_1990_2019: -17.46},
+            {code_insee: "4081", population: 382, superficie: 3420, nom_offici: "Esparron-de-Verdon", Urbain_1990_2019: 4.29, Agricole_1990_2019: 19.11, foret_1990_2019: -25.83},
+            {code_insee: "13058", population: 2396, superficie: 3160, nom_offici: "Maussane-les-Alpilles", Urbain_1990_2019: 18.67, Agricole_1990_2019: -8.33, foret_1990_2019: -11.33},
+            {code_insee: "4016", population: 59, superficie: 4020, nom_offici: "Authon", Urbain_1990_2019: 1.48, Agricole_1990_2019: 1.78, foret_1990_2019: -2.55},
+            {code_insee: "5132", population: 2081, superficie: 3590, nom_offici: "Saint-Bonnet-en-Champsaur", Urbain_1990_2019: 7.91, Agricole_1990_2019: 11.95, foret_1990_2019: -23.36},
+            {code_insee: "84121", population: 292, superficie: 460, nom_offici: "Sannes", Urbain_1990_2019: 20.66, Agricole_1990_2019: -17.09, foret_1990_2019: -3.65},
+            {code_insee: "6086", population: 253, superficie: 4110, nom_offici: "Moulinet", Urbain_1990_2019: 3.46, Agricole_1990_2019: 1.19, foret_1990_2019: -4.95},
+            {code_insee: "4170", population: 72, superficie: 1880, nom_offici: "La Rochette", Urbain_1990_2019: 1.45, Agricole_1990_2019: 12.93, foret_1990_2019: -14.38},
+            {code_insee: "5031", population: 179, superficie: 3020, nom_offici: "Champcella", Urbain_1990_2019: 2.2, Agricole_1990_2019: 5.39, foret_1990_2019: -12.7},
+            {code_insee: "4214", population: 127, superficie: 4490, nom_offici: "Tartonne", Urbain_1990_2019: 2.03, Agricole_1990_2019: 6.32, foret_1990_2019: -9.59},
+            {code_insee: "4059", population: 221, superficie: 5370, nom_offici: "Clumanc", Urbain_1990_2019: 2.14, Agricole_1990_2019: 10.53, foret_1990_2019: -14.37},
+            {code_insee: "4148", population: 248, superficie: 3330, nom_offici: "Peyroules", Urbain_1990_2019: 5.41, Agricole_1990_2019: 5.28, foret_1990_2019: -11.63},
+            {code_insee: "4150", population: 208, superficie: 1110, nom_offici: "Piégut", Urbain_1990_2019: 6.66, Agricole_1990_2019: 27.13, foret_1990_2019: -34.73},
+            {code_insee: "4226", population: 502, superficie: 13540, nom_offici: "Uvernet-Fours", Urbain_1990_2019: 2.55, Agricole_1990_2019: 2.02, foret_1990_2019: -6.2},
+            {code_insee: "73242", population: 271, superficie: 7560, nom_offici: "Saint-Jean-d'Arves", Urbain_1990_2019: 0, Agricole_1990_2019: 0, foret_1990_2019: 53},
+            {code_insee: "38040", population: 153, superficie: 2550, nom_offici: "Besse", Urbain_1990_2019: 0, Agricole_1990_2019: 0, foret_1990_2019: -97.29},
+            {code_insee: "13028", population: 37599, superficie: 3150, nom_offici: "La Ciotat", Urbain_1990_2019: 0.05, Agricole_1990_2019: 3, foret_1990_2019: -4.32},
+            {code_insee: "5065", population: 2286, superficie: 5130, nom_offici: "Guillestre", Urbain_1990_2019: 17.74, Agricole_1990_2019: 9.81, foret_1990_2019: -32.29},
+            {code_insee: "5026", population: 271, superficie: 9600, nom_offici: "Ceillac", Urbain_1990_2019: 3.15, Agricole_1990_2019: 0.92, foret_1990_2019: -11.78},
+            {code_insee: "5136", population: 716, superficie: 4630, nom_offici: "Saint-Crépin", Urbain_1990_2019: 8.96, Agricole_1990_2019: 5.29, foret_1990_2019: -22.89},
+            {code_insee: "5134", population: 332, superficie: 2510, nom_offici: "Saint-Clément-sur-Durance", Urbain_1990_2019: 10.05, Agricole_1990_2019: 13.28, foret_1990_2019: -28.94},
+            {code_insee: "5036", population: 1223, superficie: 9280, nom_offici: "Châteauroux-les-Alpes", Urbain_1990_2019: 5.13, Agricole_1990_2019: 8, foret_1990_2019: -13.55},
+            {code_insee: "5116", population: 213, superficie: 2230, nom_offici: "Réotier", Urbain_1990_2019: 4.77, Agricole_1990_2019: -0.82, foret_1990_2019: -7.06},
+            {code_insee: "5052", population: 845, superficie: 3000, nom_offici: "Eygliers", Urbain_1990_2019: 18.97, Agricole_1990_2019: 9.86, foret_1990_2019: -34.92},
+            {code_insee: "13004", population: 51156, superficie: 75890, nom_offici: "Arles", Urbain_1990_2019: 29.59, Agricole_1990_2019: -0.65, foret_1990_2019: -1.14},
+            {code_insee: "13078", population: 8510, superficie: 7340, nom_offici: "Port-Saint-Louis-du-Rhône", Urbain_1990_2019: 36.06, Agricole_1990_2019: -10.42, foret_1990_2019: -22.07},
+            {code_insee: "5147", population: 379, superficie: 1000, nom_offici: "Saint-Julien-en-Champsaur", Urbain_1990_2019: 10.22, Agricole_1990_2019: 11.25, foret_1990_2019: -25.92},
+            {code_insee: "13098", population: 5996, superficie: 2100, nom_offici: "Saint-Mitre-les-Remparts", Urbain_1990_2019: 15.92, Agricole_1990_2019: 6.18, foret_1990_2019: -15.45},
+            {code_insee: "5084", population: 481, superficie: 1530, nom_offici: "Montgardin", Urbain_1990_2019: 11.91, Agricole_1990_2019: 22.04, foret_1990_2019: -33.57},
+            {code_insee: "13077", population: 16138, superficie: 1150, nom_offici: "Port-de-Bouc", Urbain_1990_2019: 7.4, Agricole_1990_2019: -5.64, foret_1990_2019: -1.88},
+            {code_insee: "13097", population: 13962, superficie: 21490, nom_offici: "Saint-Martin-de-Crau", Urbain_1990_2019: 23.48, Agricole_1990_2019: -3.49, foret_1990_2019: -22.8},
+            {code_insee: "13047", population: 44044, superficie: 11370, nom_offici: "Istres", Urbain_1990_2019: 23.27, Agricole_1990_2019: -3.52, foret_1990_2019: -18.92},
+            {code_insee: "13039", population: 15694, superficie: 9230, nom_offici: "Fos-sur-Mer", Urbain_1990_2019: 15.46, Agricole_1990_2019: 3.06, foret_1990_2019: -8.87},
+            {code_insee: "4202", population: 129, superficie: 1470, nom_offici: "Sausses", Urbain_1990_2019: 3.79, Agricole_1990_2019: 3.79, foret_1990_2019: -9.33},
+            {code_insee: "6126", population: 3403, superficie: 560, nom_offici: "Saint-Martin-du-Var", Urbain_1990_2019: 16.45, Agricole_1990_2019: 15.18, foret_1990_2019: -17.94},
+            {code_insee: "84062", population: 1707, superficie: 1690, nom_offici: "Lagnes", Urbain_1990_2019: 11.76, Agricole_1990_2019: 7.49, foret_1990_2019: -21.6},
+            {code_insee: "13046", population: 4469, superficie: 620, nom_offici: "Gréasque", Urbain_1990_2019: 19, Agricole_1990_2019: 4.27, foret_1990_2019: -24.27},
+            {code_insee: "83144", population: 23660, superficie: 1550, nom_offici: "La Valette-du-Var", Urbain_1990_2019: 10.98, Agricole_1990_2019: 2.08, foret_1990_2019: -13.06},
+            {code_insee: "6095", population: 8491, superficie: 980, nom_offici: "Peymeinade", Urbain_1990_2019: -13.48, Agricole_1990_2019: 8.14, foret_1990_2019: 3.32},
+            {code_insee: "83099", population: 8473, superficie: 2690, nom_offici: "Puget-sur-Argens", Urbain_1990_2019: 14.9, Agricole_1990_2019: -3.88, foret_1990_2019: -10.97},
+            {code_insee: "13103", population: 44553, superficie: 7030, nom_offici: "Salon-de-Provence", Urbain_1990_2019: 18.49, Agricole_1990_2019: -17.19, foret_1990_2019: -3.02},
+            {code_insee: "5127", population: 168, superficie: 1440, nom_offici: "Rousset-Serre-Ponçon", Urbain_1990_2019: 9.19, Agricole_1990_2019: 12.42, foret_1990_2019: -19.85},
+            {code_insee: "83050", population: 40789, superficie: 5380, nom_offici: "Draguignan", Urbain_1990_2019: 10.06, Agricole_1990_2019: -2.41, foret_1990_2019: -8.37},
+            {code_insee: "6028", population: 423, superficie: 1700, nom_offici: "Caille", Urbain_1990_2019: 23.17, Agricole_1990_2019: -7.07, foret_1990_2019: -15.1},
+            {code_insee: "83062", population: 26316, superficie: 1550, nom_offici: "La Garde", Urbain_1990_2019: -4.44, Agricole_1990_2019: -2.14, foret_1990_2019: 5.19},
+            {code_insee: "84077", population: 461, superficie: 470, nom_offici: "Modène", Urbain_1990_2019: 20.88, Agricole_1990_2019: -39.22, foret_1990_2019: 12.99},
+            {code_insee: "84030", population: 3469, superficie: 1800, nom_offici: "Caromb", Urbain_1990_2019: 21.64, Agricole_1990_2019: -23.6, foret_1990_2019: -0.72},
+            {code_insee: "83128", population: 783, superficie: 2020, nom_offici: "Sillans-la-Cascade", Urbain_1990_2019: 13.64, Agricole_1990_2019: 13.42, foret_1990_2019: -28.2},
+            {code_insee: "83146", population: 1674, superficie: 6820, nom_offici: "La Verdière", Urbain_1990_2019: 9.81, Agricole_1990_2019: 6.69, foret_1990_2019: -15.51},
+            {code_insee: "83081", population: 6787, superficie: 3350, nom_offici: "Montauroux", Urbain_1990_2019: 18.31, Agricole_1990_2019: -2.88, foret_1990_2019: -22.25},
+            {code_insee: "6080", population: 103, superficie: 1480, nom_offici: "Marie", Urbain_1990_2019: 3.04, Agricole_1990_2019: 2.02, foret_1990_2019: -6.08},
+            {code_insee: "13096", population: 2278, superficie: 37460, nom_offici: "Saintes-Maries-de-la-Mer", Urbain_1990_2019: 17.33, Agricole_1990_2019: 14.33, foret_1990_2019: 5.74},
+            {code_insee: "13043", population: 10030, superficie: 860, nom_offici: "Gignac-la-Nerthe", Urbain_1990_2019: -2, Agricole_1990_2019: -3.02, foret_1990_2019: 6.02},
+            {code_insee: "26063", population: 2226, superficie: 3370, nom_offici: "Buis-les-Baronnies", Urbain_1990_2019: 8.12, Agricole_1990_2019: -9.29, foret_1990_2019: -0.77},
+            {code_insee: "6159", population: 5012, superficie: 490, nom_offici: "Villefranche-sur-Mer", Urbain_1990_2019: 7, Agricole_1990_2019: 2, foret_1990_2019: -9},
+            {code_insee: "84017", population: 3077, superficie: 9100, nom_offici: "Bédoin", Urbain_1990_2019: 10.31, Agricole_1990_2019: 9.8, foret_1990_2019: -19.33},
+            {code_insee: "84131", population: 1998, superficie: 690, nom_offici: "Taillades", Urbain_1990_2019: 12.23, Agricole_1990_2019: 10.85, foret_1990_2019: -26.38},
+            {code_insee: "6010", population: 2960, superficie: 1450, nom_offici: "Le Bar-sur-Loup", Urbain_1990_2019: 12.6, Agricole_1990_2019: 4.54, foret_1990_2019: -17.79},
+            {code_insee: "6116", population: 204, superficie: 4250, nom_offici: "Saint-Auban", Urbain_1990_2019: 9.82, Agricole_1990_2019: 15.27, foret_1990_2019: -27.91},
+            {code_insee: "5157", population: 165, superficie: 4480, nom_offici: "Saint-Véran", Urbain_1990_2019: 4.56, Agricole_1990_2019: -1, foret_1990_2019: -16.89},
+            {code_insee: "84113", population: 811, superficie: 560, nom_offici: "Saint-Martin-de-la-Brasque", Urbain_1990_2019: 10.64, Agricole_1990_2019: -18.22, foret_1990_2019: 6.58},
+            {code_insee: "4045", population: 1195, superficie: 3250, nom_offici: "Céreste-en-Luberon", Urbain_1990_2019: 10.72, Agricole_1990_2019: 14.14, foret_1990_2019: -26.86},
+            {code_insee: "26182", population: 1514, superficie: 2260, nom_offici: "Mirabel-aux-Baronnies", Urbain_1990_2019: 8.99, Agricole_1990_2019: -4.69, foret_1990_2019: -5.92},
+            {code_insee: "4210", population: 91, superficie: 3450, nom_offici: "Soleilhas", Urbain_1990_2019: 3.89, Agricole_1990_2019: 7.56, foret_1990_2019: -12.33},
+            {code_insee: "6127", population: 1379, superficie: 9710, nom_offici: "Saint-Martin-Vésubie", Urbain_1990_2019: 8.91, Agricole_1990_2019: 1.79, foret_1990_2019: -12.67},
+            {code_insee: "13061", population: 228, superficie: 410, nom_offici: "Saint-Pierre-de-Mézoargues", Urbain_1990_2019: 41.06, Agricole_1990_2019: -59.53, foret_1990_2019: 13.59},
+            {code_insee: "13008", population: 559, superficie: 1280, nom_offici: "Aurons", Urbain_1990_2019: 7.95, Agricole_1990_2019: 11.12, foret_1990_2019: -17.07},
+            {code_insee: "13034", population: 1740, superficie: 3400, nom_offici: "Eygalières", Urbain_1990_2019: 13.75, Agricole_1990_2019: 5.2, foret_1990_2019: -19.76},
+            {code_insee: "6152", population: 12389, superficie: 1900, nom_offici: "Valbonne", Urbain_1990_2019: 9.18, Agricole_1990_2019: 5.64, foret_1990_2019: -23.64},
+            {code_insee: "30133", population: 8513, superficie: 5470, nom_offici: "Le Grau-du-Roi", Urbain_1990_2019: 0, Agricole_1990_2019: -6, foret_1990_2019: -8},
+            {code_insee: "26054", population: 1417, superficie: 1190, nom_offici: "Bouchet", Urbain_1990_2019: 4.88, Agricole_1990_2019: 0.12, foret_1990_2019: -5},
+            {code_insee: "84054", population: 20315, superficie: 4460, nom_offici: "L'Isle-sur-la-Sorgue", Urbain_1990_2019: 11.15, Agricole_1990_2019: -12.66, foret_1990_2019: 0.86},
+            {code_insee: "38031", population: 20, superficie: 640, nom_offici: "Beaufin", Urbain_1990_2019: 9.38, Agricole_1990_2019: 23.12, foret_1990_2019: -49.25},
+            {code_insee: "5077", population: 307, superficie: 5360, nom_offici: "Molines-en-Queyras", Urbain_1990_2019: 6.12, Agricole_1990_2019: -1.63, foret_1990_2019: -16.1},
+            {code_insee: "5167", population: 84, superficie: 2530, nom_offici: "Sigottier", Urbain_1990_2019: 4.35, Agricole_1990_2019: -2.45, foret_1990_2019: -3.84},
+            {code_insee: "84065", population: 3929, superficie: 2180, nom_offici: "Lauris", Urbain_1990_2019: 15.4, Agricole_1990_2019: 2.64, foret_1990_2019: -21.42},
+            {code_insee: "5039", population: 743, superficie: 2750, nom_offici: "Aubessagne", Urbain_1990_2019: 7.53, Agricole_1990_2019: 11.14, foret_1990_2019: -23.22},
+            {code_insee: "83093", population: 2430, superficie: 2490, nom_offici: "Plan-d'Aups-Sainte-Baume", Urbain_1990_2019: 14.04, Agricole_1990_2019: 6.83, foret_1990_2019: -19.87},
+            {code_insee: "84049", population: 435, superficie: 2710, nom_offici: "Gigondas", Urbain_1990_2019: 23.49, Agricole_1990_2019: -27.96, foret_1990_2019: 2.51},
+            {code_insee: "4219", population: 247, superficie: 10830, nom_offici: "Thorame-Haute", Urbain_1990_2019: 3.21, Agricole_1990_2019: 0.33, foret_1990_2019: -7.3},
+            {code_insee: "13106", population: 12018, superficie: 1780, nom_offici: "Septèmes-les-Vallons", Urbain_1990_2019: 10.19, Agricole_1990_2019: 3.02, foret_1990_2019: -14.22},
+            {code_insee: "6120", population: 1269, superficie: 17380, nom_offici: "Saint-Étienne-de-Tinée", Urbain_1990_2019: 5.29, Agricole_1990_2019: 0.57, foret_1990_2019: -7.14},
+            {code_insee: "6030", population: 40198, superficie: 770, nom_offici: "Le Cannet", Urbain_1990_2019: -6, Agricole_1990_2019: 1, foret_1990_2019: 4},
+            {code_insee: "6123", population: 31645, superficie: 1010, nom_offici: "Saint-Laurent-du-Var", Urbain_1990_2019: -1.16, Agricole_1990_2019: 10.37, foret_1990_2019: -3.76},
+            {code_insee: "83140", population: 5220, superficie: 6560, nom_offici: "Tourves", Urbain_1990_2019: 14.19, Agricole_1990_2019: 7.56, foret_1990_2019: -24.12},
+            {code_insee: "13069", population: 10799, superficie: 1910, nom_offici: "Pélissanne", Urbain_1990_2019: 1.54, Agricole_1990_2019: 4.47, foret_1990_2019: -7.89},
+            {code_insee: "84118", population: 2986, superficie: 7580, nom_offici: "Saint-Saturnin-lès-Apt", Urbain_1990_2019: 10.55, Agricole_1990_2019: 23.07, foret_1990_2019: -35.21},
+            {code_insee: "6085", population: 19481, superficie: 2560, nom_offici: "Mougins", Urbain_1990_2019: -8.56, Agricole_1990_2019: 6.53, foret_1990_2019: 0.68},
+            {code_insee: "4004", population: 539, superficie: 3300, nom_offici: "Allemagne-en-Provence", Urbain_1990_2019: 4.31, Agricole_1990_2019: 1.26, foret_1990_2019: -6.32},
+            {code_insee: "4024", population: 122, superficie: 4570, nom_offici: "Beaujeu", Urbain_1990_2019: 3.08, Agricole_1990_2019: 6.76, foret_1990_2019: -11.65},
+            {code_insee: "4005", population: 125, superficie: 4170, nom_offici: "Allons", Urbain_1990_2019: 1.73, Agricole_1990_2019: 2.81, foret_1990_2019: -6.72},
+            {code_insee: "4023", population: 202, superficie: 12580, nom_offici: "Bayons", Urbain_1990_2019: 0.67, Agricole_1990_2019: 3.08, foret_1990_2019: -5.58},
+            {code_insee: "4124", population: 405, superficie: 3420, nom_offici: "Montagnac-Montpezat", Urbain_1990_2019: 4.73, Agricole_1990_2019: -4.31, foret_1990_2019: -1.83},
+            {code_insee: "4057", population: 180, superficie: 2370, nom_offici: "Clamensane", Urbain_1990_2019: 3.99, Agricole_1990_2019: 7.98, foret_1990_2019: -15.35},
+            {code_insee: "4085", population: 62, superficie: 1990, nom_offici: "Faucon-du-Caire", Urbain_1990_2019: 2.94, Agricole_1990_2019: 6.59, foret_1990_2019: -9.53},
+            {code_insee: "4096", population: 1142, superficie: 10770, nom_offici: "Jausiers", Urbain_1990_2019: 7.57, Agricole_1990_2019: 2.86, foret_1990_2019: -17.86},
+            {code_insee: "4102", population: 212, superficie: 6630, nom_offici: "Le Lauzet-Ubaye", Urbain_1990_2019: 2.81, Agricole_1990_2019: 3.29, foret_1990_2019: -8.68},
+            {code_insee: "4120", population: 98, superficie: 10940, nom_offici: "Val d'Oronaye", Urbain_1990_2019: 3.2, Agricole_1990_2019: 0.92, foret_1990_2019: -12.81},
+            {code_insee: "4126", population: 397, superficie: 2340, nom_offici: "Montclar", Urbain_1990_2019: 10.24, Agricole_1990_2019: 11.29, foret_1990_2019: -23.06},
+            {code_insee: "4192", population: 1278, superficie: 2780, nom_offici: "Saint-Michel-l'Observatoire", Urbain_1990_2019: 9.5, Agricole_1990_2019: 17.96, foret_1990_2019: -30.57},
+            {code_insee: "4135", population: 695, superficie: 8800, nom_offici: "Moustiers-Sainte-Marie", Urbain_1990_2019: 5.74, Agricole_1990_2019: 7.65, foret_1990_2019: -14.68},
+            {code_insee: "4240", population: 254, superficie: 4060, nom_offici: "Villars-Colmars", Urbain_1990_2019: 2.62, Agricole_1990_2019: 1.31, foret_1990_2019: -6.58},
+            {code_insee: "4136", population: 333, superficie: 3470, nom_offici: "La Mure-Argens", Urbain_1990_2019: 9.63, Agricole_1990_2019: 13.16, foret_1990_2019: -29.34},
+            {code_insee: "4144", population: 350, superficie: 8130, nom_offici: "La Palud-sur-Verdon", Urbain_1990_2019: 3.54, Agricole_1990_2019: 4.35, foret_1990_2019: -9.7},
+            {code_insee: "5001", population: 379, superficie: 15930, nom_offici: "Abriès-Ristolas", Urbain_1990_2019: 2.06, Agricole_1990_2019: 0.36, foret_1990_2019: -17.08},
+            {code_insee: "4155", population: 174, superficie: 16560, nom_offici: "Prads-Haute-Bléone", Urbain_1990_2019: 1.62, Agricole_1990_2019: 3.14, foret_1990_2019: -5.16},
+            {code_insee: "4171", population: 120, superficie: 3580, nom_offici: "Rougon", Urbain_1990_2019: 1.68, Agricole_1990_2019: 5.51, foret_1990_2019: -8.66},
+            {code_insee: "4173", population: 1030, superficie: 4750, nom_offici: "Saint-André-les-Alpes", Urbain_1990_2019: 5.81, Agricole_1990_2019: 3.66, foret_1990_2019: -13.92},
+            {code_insee: "4191", population: 9, superficie: 1230, nom_offici: "Saint-Martin-lès-Seyne", Urbain_1990_2019: 3.31, Agricole_1990_2019: 7.79, foret_1990_2019: -13.55},
+            {code_insee: "5061", population: 40656, superficie: 11040, nom_offici: "Gap", Urbain_1990_2019: 9.33, Agricole_1990_2019: 9.44, foret_1990_2019: -19.4},
+            {code_insee: "5148", population: 575, superficie: 1270, nom_offici: "Saint-Laurent-du-Cros", Urbain_1990_2019: 10.58, Agricole_1990_2019: 6.75, foret_1990_2019: -24.37},
+            {code_insee: "5155", population: 33, superficie: 1140, nom_offici: "Saint-Pierre-Avez", Urbain_1990_2019: 1.86, Agricole_1990_2019: 0.76, foret_1990_2019: -8.52},
+            {code_insee: "83069", population: 55384, superficie: 13240, nom_offici: "Hyères", Urbain_1990_2019: 23.17, Agricole_1990_2019: 8.76, foret_1990_2019: -27.04},
+            {code_insee: "6018", population: 10196, superficie: 1550, nom_offici: "Biot", Urbain_1990_2019: 8.91, Agricole_1990_2019: 5.82, foret_1990_2019: -15.55},
+            {code_insee: "4074", population: 100, superficie: 2260, nom_offici: "Entrages", Urbain_1990_2019: 3.35, Agricole_1990_2019: 4.07, foret_1990_2019: -9.29},
+            {code_insee: "84005", population: 186, superficie: 2890, nom_offici: "Aurel", Urbain_1990_2019: 3.74, Agricole_1990_2019: 5.32, foret_1990_2019: -10.32},
+            {code_insee: "26245", population: 7, superficie: 980, nom_offici: "Pommerol", Urbain_1990_2019: 3.74, Agricole_1990_2019: 5.61, foret_1990_2019: -11.35},
+            {code_insee: "5171", population: 230, superficie: 1670, nom_offici: "Théus", Urbain_1990_2019: 7.69, Agricole_1990_2019: 25.12, foret_1990_2019: -35.66},
+            {code_insee: "4047", population: 785, superficie: 1830, nom_offici: "Champtercier", Urbain_1990_2019: 6.84, Agricole_1990_2019: 15.15, foret_1990_2019: -27.28},
+            {code_insee: "84114", population: 207, superficie: 80, nom_offici: "Saint-Pantaléon", Urbain_1990_2019: 7.35, Agricole_1990_2019: 11.94, foret_1990_2019: -18.29},
+            {code_insee: "4236", population: 114, superficie: 4570, nom_offici: "Vergons", Urbain_1990_2019: 1.54, Agricole_1990_2019: 8.32, foret_1990_2019: -11.29},
+            {code_insee: "13041", population: 21534, superficie: 2700, nom_offici: "Gardanne", Urbain_1990_2019: 12.09, Agricole_1990_2019: 3.17, foret_1990_2019: -16.77},
+            {code_insee: "4224", population: 99, superficie: 3560, nom_offici: "Ubraye", Urbain_1990_2019: 1.76, Agricole_1990_2019: 5.12, foret_1990_2019: -6.87},
+            {code_insee: "4140", population: 128, superficie: 3420, nom_offici: "Les Omergues", Urbain_1990_2019: 0.8, Agricole_1990_2019: 16.17, foret_1990_2019: -17.28},
+            {code_insee: "73306", population: 1074, superficie: 13750, nom_offici: "Valloire", Urbain_1990_2019: 5, Agricole_1990_2019: 0, foret_1990_2019: 33},
+            {code_insee: "5124", population: 473, superficie: 1030, nom_offici: "La Rochette", Urbain_1990_2019: 10.93, Agricole_1990_2019: 8.01, foret_1990_2019: -23.92},
+            {code_insee: "13082", population: 4640, superficie: 5830, nom_offici: "Rognes", Urbain_1990_2019: 5.78, Agricole_1990_2019: 15.02, foret_1990_2019: -21.62},
+            {code_insee: "4070", population: 17694, superficie: 11710, nom_offici: "Digne-les-Bains", Urbain_1990_2019: 11.48, Agricole_1990_2019: 5.53, foret_1990_2019: -10.4},
+            {code_insee: "6046", population: 3507, superficie: 670, nom_offici: "Colomars", Urbain_1990_2019: 18.75, Agricole_1990_2019: 5.61, foret_1990_2019: -17.22},
+            {code_insee: "30258", population: 14427, superficie: 15370, nom_offici: "Saint-Gilles", Urbain_1990_2019: 31.33, Agricole_1990_2019: -44, foret_1990_2019: -7},
+            {code_insee: "6114", population: 5877, superficie: 290, nom_offici: "Saint-André-de-la-Roche", Urbain_1990_2019: -1.62, Agricole_1990_2019: 5.85, foret_1990_2019: -2.23},
+            {code_insee: "4208", population: 608, superficie: 6790, nom_offici: "Simiane-la-Rotonde", Urbain_1990_2019: 5.94, Agricole_1990_2019: 22.11, foret_1990_2019: -28.84},
+            {code_insee: "84107", population: 1416, superficie: 4610, nom_offici: "Saint-Christol", Urbain_1990_2019: 1.53, Agricole_1990_2019: 4.22, foret_1990_2019: -6.74},
+            {code_insee: "6155", population: 28579, superficie: 1300, nom_offici: "Vallauris", Urbain_1990_2019: -16.1, Agricole_1990_2019: 5.16, foret_1990_2019: 10.25},
+            {code_insee: "83090", population: 14320, superficie: 1990, nom_offici: "Ollioules", Urbain_1990_2019: 4.71, Agricole_1990_2019: 3.64, foret_1990_2019: -12.15},
+            {code_insee: "83126", population: 62905, superficie: 2220, nom_offici: "La Seyne-sur-Mer", Urbain_1990_2019: 4.38, Agricole_1990_2019: -0.92, foret_1990_2019: -7.97},
+            {code_insee: "6069", population: 48669, superficie: 4440, nom_offici: "Grasse", Urbain_1990_2019: 0.68, Agricole_1990_2019: 9.57, foret_1990_2019: -10.56},
+            {code_insee: "4190", population: 123, superficie: 920, nom_offici: "Saint-Martin-les-Eaux", Urbain_1990_2019: 5.87, Agricole_1990_2019: 4.94, foret_1990_2019: -11.42},
+            {code_insee: "6145", population: 147, superficie: 970, nom_offici: "Tourette-du-Château", Urbain_1990_2019: 9.26, Agricole_1990_2019: -0.15, foret_1990_2019: -8.1},
+            {code_insee: "13027", population: 16668, superficie: 3500, nom_offici: "Châteaurenard", Urbain_1990_2019: 7.79, Agricole_1990_2019: -4.51, foret_1990_2019: -2.83},
+            {code_insee: "5109", population: 517, superficie: 770, nom_offici: "Puy-Saint-Pierre", Urbain_1990_2019: 5.38, Agricole_1990_2019: -0.23, foret_1990_2019: -12.81},
+            {code_insee: "83137", population: 180834, superficie: 4280, nom_offici: "Toulon", Urbain_1990_2019: 8.26, Agricole_1990_2019: 1.32, foret_1990_2019: -12.79},
+            {code_insee: "84092", population: 17985, superficie: 1080, nom_offici: "Le Pontet", Urbain_1990_2019: 5.23, Agricole_1990_2019: -12.76, foret_1990_2019: 9.96},
+            {code_insee: "83034", population: 9412, superficie: 1450, nom_offici: "Carqueiranne", Urbain_1990_2019: 0.35, Agricole_1990_2019: 13.76, foret_1990_2019: -15.53},
+            {code_insee: "4245", population: 3227, superficie: 1950, nom_offici: "Volx", Urbain_1990_2019: 7.45, Agricole_1990_2019: -3.82, foret_1990_2019: -4.43},
+            {code_insee: "4013", population: 624, superficie: 1470, nom_offici: "Aubignosc", Urbain_1990_2019: 9.72, Agricole_1990_2019: 16.56, foret_1990_2019: -30.33},
+            {code_insee: "4145", population: 1496, superficie: 1320, nom_offici: "Peipin", Urbain_1990_2019: 10.61, Agricole_1990_2019: 9.53, foret_1990_2019: -26.37},
+            {code_insee: "83112", population: 11668, superficie: 2110, nom_offici: "Saint-Cyr-sur-Mer", Urbain_1990_2019: 11.42, Agricole_1990_2019: -13.57, foret_1990_2019: 0.84},
+            {code_insee: "84078", population: 3756, superficie: 4060, nom_offici: "Mondragon", Urbain_1990_2019: 20.35, Agricole_1990_2019: -10.68, foret_1990_2019: -6.97},
+            {code_insee: "6121", population: 1476, superficie: 250, nom_offici: "Saint-Jean-Cap-Ferrat", Urbain_1990_2019: 6.05, Agricole_1990_2019: 0, foret_1990_2019: -13.62},
+            {code_insee: "83018", population: 3123, superficie: 3720, nom_offici: "Besse-sur-Issole", Urbain_1990_2019: 13.13, Agricole_1990_2019: -2.83, foret_1990_2019: -12.63},
+            {code_insee: "83035", population: 5992, superficie: 4480, nom_offici: "Le Castellet", Urbain_1990_2019: 11.22, Agricole_1990_2019: -7.1, foret_1990_2019: -6.56},
+            {code_insee: "5129", population: 158, superficie: 3660, nom_offici: "Saint-André-de-Rosans", Urbain_1990_2019: 2.31, Agricole_1990_2019: 7.03, foret_1990_2019: -11.18},
+            {code_insee: "4028", population: 121, superficie: 4120, nom_offici: "Beynes", Urbain_1990_2019: 4.21, Agricole_1990_2019: 6.47, foret_1990_2019: -14.53},
+            {code_insee: "6148", population: 4126, superficie: 2930, nom_offici: "Tourrettes-sur-Loup", Urbain_1990_2019: 21.04, Agricole_1990_2019: 6.62, foret_1990_2019: -29.54},
+            {code_insee: "4217", population: 741, superficie: 4370, nom_offici: "Thoard", Urbain_1990_2019: 4.65, Agricole_1990_2019: 13.07, foret_1990_2019: -21.46},
+            {code_insee: "5011", population: 418, superficie: 2260, nom_offici: "Avançon", Urbain_1990_2019: 8, Agricole_1990_2019: 24.41, foret_1990_2019: -34.31},
+            {code_insee: "83054", population: 9745, superficie: 830, nom_offici: "La Farlède", Urbain_1990_2019: -7.64, Agricole_1990_2019: 2.79, foret_1990_2019: 2.21},
+            {code_insee: "84073", population: 967, superficie: 3030, nom_offici: "Ménerbes", Urbain_1990_2019: 12.05, Agricole_1990_2019: 9.7, foret_1990_2019: -23.52},
+            {code_insee: "83141", population: 6595, superficie: 1700, nom_offici: "Trans-en-Provence", Urbain_1990_2019: 16.43, Agricole_1990_2019: -9.26, foret_1990_2019: -7.75},
+            {code_insee: "83116", population: 17691, superficie: 6410, nom_offici: "Saint-Maximin-la-Sainte-Baume", Urbain_1990_2019: 7.24, Agricole_1990_2019: 12.91, foret_1990_2019: -22.73},
+            {code_insee: "6012", population: 12430, superficie: 280, nom_offici: "Beausoleil", Urbain_1990_2019: 18.13, Agricole_1990_2019: 0, foret_1990_2019: -16.13},
+            {code_insee: "6119", population: 102, superficie: 8100, nom_offici: "Saint-Dalmas-le-Selvage", Urbain_1990_2019: 1.06, Agricole_1990_2019: 0, foret_1990_2019: -2.92},
+            {code_insee: "26150", population: 12, superficie: 1470, nom_offici: "Izon-la-Bruisse", Urbain_1990_2019: 0.73, Agricole_1990_2019: 21.01, foret_1990_2019: -20.74},
+            {code_insee: "4228", population: 39, superficie: 1680, nom_offici: "Valavoire", Urbain_1990_2019: 1.9, Agricole_1990_2019: 5.52, foret_1990_2019: -7.14},
+            {code_insee: "4164", population: 82, superficie: 760, nom_offici: "Revest-Saint-Martin", Urbain_1990_2019: 5.48, Agricole_1990_2019: 11, foret_1990_2019: -16.48},
+            {code_insee: "4012", population: 85, superficie: 790, nom_offici: "Aubenas-les-Alpes", Urbain_1990_2019: 3.71, Agricole_1990_2019: 16.48, foret_1990_2019: -23.1},
+            {code_insee: "83002", population: 272, superficie: 11430, nom_offici: "Aiguines", Urbain_1990_2019: 6.45, Agricole_1990_2019: 2.8, foret_1990_2019: -10.74},
+            {code_insee: "5080", population: 74, superficie: 2500, nom_offici: "Montbrand", Urbain_1990_2019: 3.74, Agricole_1990_2019: 13.84, foret_1990_2019: -19.58},
+            {code_insee: "5054", population: 478, superficie: 1030, nom_offici: "La Fare-en-Champsaur", Urbain_1990_2019: 8.98, Agricole_1990_2019: 19.53, foret_1990_2019: -32.09},
+            {code_insee: "84100", population: 51, superficie: 490, nom_offici: "La Roque-Alric", Urbain_1990_2019: 9.48, Agricole_1990_2019: -17.33, foret_1990_2019: 7.85},
+            {code_insee: "83153", population: 6064, superficie: 510, nom_offici: "Saint-Mandrier-sur-Mer", Urbain_1990_2019: 16.02, Agricole_1990_2019: 3.39, foret_1990_2019: -22.1},
+            {code_insee: "5048", population: 202, superficie: 3350, nom_offici: "L'Épine", Urbain_1990_2019: 3.5, Agricole_1990_2019: 12.76, foret_1990_2019: -16.26},
+            {code_insee: "5173", population: 483, superficie: 2330, nom_offici: "Upaix", Urbain_1990_2019: 4.05, Agricole_1990_2019: -12.04, foret_1990_2019: 7.73},
+            {code_insee: "4218", population: 208, superficie: 9770, nom_offici: "Thorame-Basse", Urbain_1990_2019: 4.11, Agricole_1990_2019: 0.49, foret_1990_2019: -7.12},
+            {code_insee: "83012", population: 2995, superficie: 3010, nom_offici: "Barjols", Urbain_1990_2019: 14.52, Agricole_1990_2019: 3.11, foret_1990_2019: -20},
+            {code_insee: "26123", population: 25, superficie: 1260, nom_offici: "Establet", Urbain_1990_2019: 1.7, Agricole_1990_2019: 0, foret_1990_2019: -2.7},
+            {code_insee: "83029", population: 3794, superficie: 2540, nom_offici: "Callian", Urbain_1990_2019: 20.74, Agricole_1990_2019: 2.77, foret_1990_2019: -24.88},
+            {code_insee: "83011", population: 1434, superficie: 3510, nom_offici: "Bargemon", Urbain_1990_2019: 17.5, Agricole_1990_2019: 0.83, foret_1990_2019: -18.65},
+            {code_insee: "6023", population: 2292, superficie: 8130, nom_offici: "Breil-sur-Roya", Urbain_1990_2019: 8.11, Agricole_1990_2019: 4.21, foret_1990_2019: -14.85},
+            {code_insee: "13022", population: 6706, superficie: 2690, nom_offici: "Cassis", Urbain_1990_2019: 10.6, Agricole_1990_2019: -0.81, foret_1990_2019: -6.15},
+            {code_insee: "5071", population: 371, superficie: 1490, nom_offici: "Lardier-et-Valença", Urbain_1990_2019: 3.71, Agricole_1990_2019: 1.9, foret_1990_2019: -5.23},
+            {code_insee: "6041", population: 398, superficie: 3810, nom_offici: "Cipières", Urbain_1990_2019: 6.25, Agricole_1990_2019: 8.29, foret_1990_2019: -17.1},
+            {code_insee: "4099", population: 81, superficie: 2180, nom_offici: "Lambruisse", Urbain_1990_2019: 3.31, Agricole_1990_2019: 3.2, foret_1990_2019: -7.29},
+            {code_insee: "13053", population: 6190, superficie: 2820, nom_offici: "Mallemort", Urbain_1990_2019: 10.79, Agricole_1990_2019: -12.68, foret_1990_2019: -1.19},
+            {code_insee: "4139", population: 527, superficie: 5660, nom_offici: "Noyers-sur-Jabron", Urbain_1990_2019: 3.27, Agricole_1990_2019: 10.88, foret_1990_2019: -15.74},
+            {code_insee: "84124", population: 890, superficie: 2080, nom_offici: "Saumane-de-Vaucluse", Urbain_1990_2019: 15.08, Agricole_1990_2019: 12.21, foret_1990_2019: -30.42},
+            {code_insee: "13033", population: 5796, superficie: 2580, nom_offici: "Ensuès-la-Redonne", Urbain_1990_2019: 13.35, Agricole_1990_2019: 2.48, foret_1990_2019: -17.29},
+            {code_insee: "5059", population: 948, superficie: 830, nom_offici: "La Freissinouse", Urbain_1990_2019: 8.56, Agricole_1990_2019: -13.7, foret_1990_2019: 10.63},
+            {code_insee: "5111", population: 281, superficie: 1140, nom_offici: "Puy-Sanières", Urbain_1990_2019: 9.7, Agricole_1990_2019: -0.1, foret_1990_2019: -7.97},
+            {code_insee: "26377", population: 1005, superficie: 3540, nom_offici: "Vinsobres", Urbain_1990_2019: 29.55, Agricole_1990_2019: -41.45, foret_1990_2019: 10},
+            {code_insee: "5014", population: 192, superficie: 2670, nom_offici: "Barret-sur-Méouge", Urbain_1990_2019: 3.86, Agricole_1990_2019: -3.19, foret_1990_2019: -0.84},
+            {code_insee: "26146", population: 1589, superficie: 4340, nom_offici: "Grignan", Urbain_1990_2019: -3, Agricole_1990_2019: 48.22, foret_1990_2019: -15.78},
+            {code_insee: "83114", population: 271, superficie: 2630, nom_offici: "Saint-Martin-de-Pallières", Urbain_1990_2019: 8.27, Agricole_1990_2019: 10.52, foret_1990_2019: -20.79},
+            {code_insee: "4204", population: 156, superficie: 7030, nom_offici: "Senez", Urbain_1990_2019: 2.23, Agricole_1990_2019: 4.86, foret_1990_2019: -8.83},
+            {code_insee: "13065", population: 3471, superficie: 3840, nom_offici: "Mouriès", Urbain_1990_2019: 16.12, Agricole_1990_2019: -11.95, foret_1990_2019: -5.84},
+            {code_insee: "6036", population: 422, superficie: 750, nom_offici: "Castillon", Urbain_1990_2019: 15.31, Agricole_1990_2019: 1.56, foret_1990_2019: -17.88},
+            {code_insee: "4118", population: 127, superficie: 1410, nom_offici: "Melve", Urbain_1990_2019: 4.38, Agricole_1990_2019: -0.81, foret_1990_2019: -5.11},
+            {code_insee: "4174", population: 166, superficie: 2100, nom_offici: "Saint-Benoît", Urbain_1990_2019: 6.72, Agricole_1990_2019: 6.14, foret_1990_2019: -15.77},
+            {code_insee: "83122", population: 235, superficie: 500, nom_offici: "Les Salles-sur-Verdon", Urbain_1990_2019: 9.28, Agricole_1990_2019: 6.58, foret_1990_2019: -32.1},
+            {code_insee: "6083", population: 30326, superficie: 1410, nom_offici: "Menton", Urbain_1990_2019: 21.74, Agricole_1990_2019: 0.59, foret_1990_2019: -23.73},
+            {code_insee: "4063", population: 1285, superficie: 1910, nom_offici: "Corbières-en-Provence", Urbain_1990_2019: 11.16, Agricole_1990_2019: -1.9, foret_1990_2019: -9.49},
+            {code_insee: "4042", population: 140, superficie: 5390, nom_offici: "Castellet-lès-Sausses", Urbain_1990_2019: 4.13, Agricole_1990_2019: 4.27, foret_1990_2019: -10.26},
+            {code_insee: "4006", population: 816, superficie: 11670, nom_offici: "Allos", Urbain_1990_2019: 4.46, Agricole_1990_2019: -0.45, foret_1990_2019: -5.79},
+            {code_insee: "5008", population: 362, superficie: 1850, nom_offici: "Aspremont", Urbain_1990_2019: 5.77, Agricole_1990_2019: -4.91, foret_1990_2019: -5.81},
+            {code_insee: "13018", population: 4576, superficie: 2090, nom_offici: "Cabannes", Urbain_1990_2019: 23.95, Agricole_1990_2019: -0.31, foret_1990_2019: -0.36},
+            {code_insee: "5164", population: 1109, superficie: 2510, nom_offici: "Savines-le-Lac", Urbain_1990_2019: 11.75, Agricole_1990_2019: 7.91, foret_1990_2019: -22.89},
+            {code_insee: "13010", population: 4262, superficie: 2710, nom_offici: "Barbentane", Urbain_1990_2019: 11.39, Agricole_1990_2019: 5.24, foret_1990_2019: -12.08},
+            {code_insee: "6074", population: 1197, superficie: 4480, nom_offici: "Lantosque", Urbain_1990_2019: 11.16, Agricole_1990_2019: 4.04, foret_1990_2019: -16},
+            {code_insee: "13112", population: 8827, superficie: 2520, nom_offici: "Velaux", Urbain_1990_2019: -1.43, Agricole_1990_2019: 12.32, foret_1990_2019: -11.96},
+            {code_insee: "13011", population: 262, superficie: 1810, nom_offici: "Les Baux-de-Provence", Urbain_1990_2019: 8.04, Agricole_1990_2019: -2.56, foret_1990_2019: -5.85},
+            {code_insee: "83103", population: 4046, superficie: 2410, nom_offici: "Le Revest-les-Eaux", Urbain_1990_2019: 12.84, Agricole_1990_2019: 4.35, foret_1990_2019: -17.81},
+            {code_insee: "26263", population: 120, superficie: 1480, nom_offici: "Reilhanette", Urbain_1990_2019: 8.33, Agricole_1990_2019: 4.48, foret_1990_2019: -15.9},
+            {code_insee: "13016", population: 6447, superficie: 1260, nom_offici: "La Bouilladisse", Urbain_1990_2019: -4.46, Agricole_1990_2019: 16.01, foret_1990_2019: -12.17},
+            {code_insee: "84014", population: 1102, superficie: 5610, nom_offici: "Beaumont-de-Pertuis", Urbain_1990_2019: 9.09, Agricole_1990_2019: 23.77, foret_1990_2019: -28.26},
+            {code_insee: "5003", population: 374, superficie: 4020, nom_offici: "Aiguilles", Urbain_1990_2019: 6.26, Agricole_1990_2019: 2.63, foret_1990_2019: -13.92},
+            {code_insee: "5123", population: 1675, superficie: 5380, nom_offici: "La Roche-des-Arnauds", Urbain_1990_2019: 5.8, Agricole_1990_2019: 6.5, foret_1990_2019: -12.15},
+            {code_insee: "5060", population: 175, superficie: 1430, nom_offici: "Furmeyer", Urbain_1990_2019: 6.24, Agricole_1990_2019: 21.53, foret_1990_2019: -32.47},
+            {code_insee: "6035", population: 1042, superficie: 1220, nom_offici: "Castellar", Urbain_1990_2019: 18.27, Agricole_1990_2019: -3, foret_1990_2019: -15.27},
+            {code_insee: "4130", population: 211, superficie: 1980, nom_offici: "Montlaux", Urbain_1990_2019: 2.74, Agricole_1990_2019: 10.08, foret_1990_2019: -14.46},
+            {code_insee: "83064", population: 5579, superficie: 1580, nom_offici: "Garéoult", Urbain_1990_2019: -0.1, Agricole_1990_2019: 10.83, foret_1990_2019: -12.3},
+            {code_insee: "83095", population: 764, superficie: 4110, nom_offici: "Pontevès", Urbain_1990_2019: 8.19, Agricole_1990_2019: 5, foret_1990_2019: -13.47},
+            {code_insee: "13111", population: 1058, superficie: 5430, nom_offici: "Vauvenargues", Urbain_1990_2019: 4.63, Agricole_1990_2019: 8.71, foret_1990_2019: -13.86},
+            {code_insee: "30178", population: 1525, superficie: 420, nom_offici: "Montfaucon", Urbain_1990_2019: -15, Agricole_1990_2019: -23, foret_1990_2019: 12},
+            {code_insee: "83109", population: 253, superficie: 2700, nom_offici: "La Roque-Esclapon", Urbain_1990_2019: 9.72, Agricole_1990_2019: 5.04, foret_1990_2019: -14.76},
+            {code_insee: "6137", population: 1180, superficie: 350, nom_offici: "Spéracèdes", Urbain_1990_2019: 2.02, Agricole_1990_2019: 6.84, foret_1990_2019: -7.86},
+            {code_insee: "84149", population: 1745, superficie: 1480, nom_offici: "Violès", Urbain_1990_2019: 55.58, Agricole_1990_2019: -57.04, foret_1990_2019: 0.38},
+            {code_insee: "83117", population: 1747, superficie: 2030, nom_offici: "Saint-Paul-en-Forêt", Urbain_1990_2019: 11.41, Agricole_1990_2019: 6.71, foret_1990_2019: -19.65},
+            {code_insee: "4058", population: 296, superficie: 2100, nom_offici: "Claret", Urbain_1990_2019: 3.47, Agricole_1990_2019: 12.48, foret_1990_2019: -21.34},
+            {code_insee: "84012", population: 2428, superficie: 1890, nom_offici: "Beaumes-de-Venise", Urbain_1990_2019: 34.11, Agricole_1990_2019: -45.53, foret_1990_2019: 8.45},
+            {code_insee: "4076", population: 791, superficie: 6040, nom_offici: "Entrevaux", Urbain_1990_2019: 6.77, Agricole_1990_2019: 11.01, foret_1990_2019: -19.05},
+            {code_insee: "83066", population: 2036, superficie: 3750, nom_offici: "Ginasservis", Urbain_1990_2019: 19.18, Agricole_1990_2019: 1.82, foret_1990_2019: -23},
+            {code_insee: "5012", population: 643, superficie: 1600, nom_offici: "Baratier", Urbain_1990_2019: 17.6, Agricole_1990_2019: 14.8, foret_1990_2019: -37},
+            {code_insee: "4137", population: 54, superficie: 1230, nom_offici: "Nibles", Urbain_1990_2019: 4.83, Agricole_1990_2019: 4.56, foret_1990_2019: -14.24},
+            {code_insee: "84097", population: 539, superficie: 1100, nom_offici: "Richerenches", Urbain_1990_2019: 13.46, Agricole_1990_2019: -23.46, foret_1990_2019: 4.73},
+            {code_insee: "26324", population: 8776, superficie: 2200, nom_offici: "Saint-Paul-Trois-Châteaux", Urbain_1990_2019: 31, Agricole_1990_2019: -47, foret_1990_2019: 11.71},
+            {code_insee: "30202", population: 10759, superficie: 1850, nom_offici: "Pont-Saint-Esprit", Urbain_1990_2019: 10, Agricole_1990_2019: -68, foret_1990_2019: -15},
+            {code_insee: "13091", population: 5877, superficie: 3650, nom_offici: "Saint-Cannat", Urbain_1990_2019: 1.6, Agricole_1990_2019: 9.93, foret_1990_2019: -13.18},
+            {code_insee: "4090", population: 200, superficie: 2840, nom_offici: "Le Fugeret", Urbain_1990_2019: 9.11, Agricole_1990_2019: 6.6, foret_1990_2019: -18.64},
+            {code_insee: "5161", population: 919, superficie: 3540, nom_offici: "La Salle-les-Alpes", Urbain_1990_2019: 4.91, Agricole_1990_2019: 1.87, foret_1990_2019: -13.97},
+            {code_insee: "83145", population: 1170, superficie: 3510, nom_offici: "Varages", Urbain_1990_2019: 7.93, Agricole_1990_2019: 9.7, foret_1990_2019: -18.06},
+            {code_insee: "4181", population: 48, superficie: 2110, nom_offici: "Saint-Jeannet", Urbain_1990_2019: 0.66, Agricole_1990_2019: 11.45, foret_1990_2019: -51.08},
+            {code_insee: "5021", population: 139, superficie: 800, nom_offici: "Le Bersac", Urbain_1990_2019: 10.71, Agricole_1990_2019: -25.47, foret_1990_2019: 12.56},
+            {code_insee: "6102", population: 154, superficie: 2500, nom_offici: "Rimplas", Urbain_1990_2019: 3.12, Agricole_1990_2019: 0, foret_1990_2019: -3.69},
+            {code_insee: "83098", population: 10582, superficie: 1000, nom_offici: "Le Pradet", Urbain_1990_2019: 4.47, Agricole_1990_2019: 4.29, foret_1990_2019: -12.37},
+            {code_insee: "26326", population: 1450, superficie: 1450, nom_offici: "Saint-Restitut", Urbain_1990_2019: 3.45, Agricole_1990_2019: 23.42, foret_1990_2019: -25.87},
+            {code_insee: "26348", population: 1632, superficie: 3460, nom_offici: "Taulignan", Urbain_1990_2019: 10.04, Agricole_1990_2019: 11.35, foret_1990_2019: -23.04},
+            {code_insee: "83027", population: 5657, superficie: 3740, nom_offici: "La Cadière-d'Azur", Urbain_1990_2019: 8.9, Agricole_1990_2019: -10.95, foret_1990_2019: -0.39},
+            {code_insee: "5044", population: 122, superficie: 5630, nom_offici: "Crévoux", Urbain_1990_2019: 3.62, Agricole_1990_2019: 4.43, foret_1990_2019: -10.48},
+            {code_insee: "5163", population: 158, superficie: 850, nom_offici: "Le Sauze-du-Lac", Urbain_1990_2019: 10.63, Agricole_1990_2019: 24.53, foret_1990_2019: -34.21},
+            {code_insee: "13117", population: 36612, superficie: 3660, nom_offici: "Vitrolles", Urbain_1990_2019: 15.37, Agricole_1990_2019: 5.51, foret_1990_2019: -22.02},
+            {code_insee: "84059", population: 127, superficie: 450, nom_offici: "Lafare", Urbain_1990_2019: 8, Agricole_1990_2019: -12.71, foret_1990_2019: 1.29},
+            {code_insee: "6006", population: 2321, superficie: 940, nom_offici: "Aspremont", Urbain_1990_2019: 32, Agricole_1990_2019: 3.36, foret_1990_2019: -33.36},
+            {code_insee: "6075", population: 5366, superficie: 2990, nom_offici: "Levens", Urbain_1990_2019: 20.58, Agricole_1990_2019: 6.73, foret_1990_2019: -27.07},
+            {code_insee: "6037", population: 322, superficie: 2740, nom_offici: "Caussols", Urbain_1990_2019: 13.03, Agricole_1990_2019: 4.98, foret_1990_2019: -19},
+            {code_insee: "6157", population: 19856, superficie: 3920, nom_offici: "Vence", Urbain_1990_2019: 25.94, Agricole_1990_2019: 9.06, foret_1990_2019: -35.7},
+            {code_insee: "6143", population: 743, superficie: 1500, nom_offici: "Touët-sur-Var", Urbain_1990_2019: 15.05, Agricole_1990_2019: 7.33, foret_1990_2019: -19.76},
+            {code_insee: "84055", population: 1597, superficie: 260, nom_offici: "Jonquerettes", Urbain_1990_2019: 19.3, Agricole_1990_2019: -17.11, foret_1990_2019: -3.59},
+            {code_insee: "83133", population: 1723, superficie: 5280, nom_offici: "Tanneron", Urbain_1990_2019: 10.56, Agricole_1990_2019: 12, foret_1990_2019: -23.89},
+            {code_insee: "6043", population: 822, superficie: 1710, nom_offici: "Coaraze", Urbain_1990_2019: 7.9, Agricole_1990_2019: -2.64, foret_1990_2019: -4.26},
+            {code_insee: "30032", population: 15695, superficie: 8650, nom_offici: "Beaucaire", Urbain_1990_2019: 21.59, Agricole_1990_2019: -41.1, foret_1990_2019: 10.14},
+            {code_insee: "4244", population: 1637, superficie: 2460, nom_offici: "Volonne", Urbain_1990_2019: 3.14, Agricole_1990_2019: 21.71, foret_1990_2019: -30.48},
+            {code_insee: "4123", population: 1115, superficie: 3170, nom_offici: "Mison", Urbain_1990_2019: 6.25, Agricole_1990_2019: -3.99, foret_1990_2019: -5.17},
+            {code_insee: "6140", population: 3158, superficie: 1130, nom_offici: "Le Tignet", Urbain_1990_2019: 14.67, Agricole_1990_2019: 2.91, foret_1990_2019: -18.33},
+            {code_insee: "5108", population: 190, superficie: 1130, nom_offici: "Puy-Saint-Eusèbe", Urbain_1990_2019: 8.56, Agricole_1990_2019: 17, foret_1990_2019: -31.11},
+            {code_insee: "38128", population: 424, superficie: 1120, nom_offici: "Corps", Urbain_1990_2019: 4.56, Agricole_1990_2019: 0, foret_1990_2019: 0.89},
+            {code_insee: "83149", population: 1504, superficie: 2070, nom_offici: "Villecroze", Urbain_1990_2019: 20.18, Agricole_1990_2019: 2.88, foret_1990_2019: -24.41},
+            {code_insee: "4149", population: 2796, superficie: 2320, nom_offici: "Peyruis", Urbain_1990_2019: 11.43, Agricole_1990_2019: 12.64, foret_1990_2019: -30.15},
+            {code_insee: "30226", population: 1250, superficie: 1290, nom_offici: "Saint-Alexandre", Urbain_1990_2019: -1, Agricole_1990_2019: -62, foret_1990_2019: -19},
+            {code_insee: "6087", population: 38, superficie: 1460, nom_offici: "Les Mujouls", Urbain_1990_2019: 2.27, Agricole_1990_2019: 6.82, foret_1990_2019: -10.23},
+            {code_insee: "84037", population: 2045, superficie: 2590, nom_offici: "Châteauneuf-du-Pape", Urbain_1990_2019: 50.9, Agricole_1990_2019: -62.2, foret_1990_2019: 16.33},
+            {code_insee: "6009", population: 133, superficie: 1520, nom_offici: "Bairols", Urbain_1990_2019: 3.42, Agricole_1990_2019: 0.85, foret_1990_2019: -5.84},
+            {code_insee: "6128", population: 3190, superficie: 730, nom_offici: "Saint-Paul-de-Vence", Urbain_1990_2019: 21.64, Agricole_1990_2019: -3.68, foret_1990_2019: -17.97},
+            {code_insee: "5135", population: 63, superficie: 1720, nom_offici: "Sainte-Colombe", Urbain_1990_2019: 4.56, Agricole_1990_2019: 8.26, foret_1990_2019: -12.81},
+            {code_insee: "6060", population: 2170, superficie: 520, nom_offici: "Falicon", Urbain_1990_2019: 29.41, Agricole_1990_2019: 0.05, foret_1990_2019: -25.46},
+            {code_insee: "84138", population: 9285, superficie: 5800, nom_offici: "Valréas", Urbain_1990_2019: 15.64, Agricole_1990_2019: -14.97, foret_1990_2019: -4.99},
+            {code_insee: "6099", population: 1803, superficie: 2140, nom_offici: "Puget-Théniers", Urbain_1990_2019: 20.49, Agricole_1990_2019: 5.8, foret_1990_2019: -28.25},
+            {code_insee: "5126", population: 496, superficie: 3040, nom_offici: "Rosans", Urbain_1990_2019: 7.28, Agricole_1990_2019: 4.89, foret_1990_2019: -13.72},
+            {code_insee: "83040", population: 73, superficie: 1500, nom_offici: "Châteauvieux", Urbain_1990_2019: 12.58, Agricole_1990_2019: 9.75, foret_1990_2019: -29.67},
+            {code_insee: "4186", population: 89, superficie: 890, nom_offici: "Saint-Laurent-du-Verdon", Urbain_1990_2019: 3.97, Agricole_1990_2019: 4.93, foret_1990_2019: -12.8},
+            {code_insee: "6091", population: 2205, superficie: 4320, nom_offici: "Peille", Urbain_1990_2019: 16.48, Agricole_1990_2019: 2.9, foret_1990_2019: -17.9},
+            {code_insee: "6136", population: 3807, superficie: 6240, nom_offici: "Sospel", Urbain_1990_2019: 17.19, Agricole_1990_2019: 7.12, foret_1990_2019: -24.88},
+            {code_insee: "6151", population: 824, superficie: 6800, nom_offici: "Utelle", Urbain_1990_2019: 4.35, Agricole_1990_2019: 1.46, foret_1990_2019: -7.25},
+            {code_insee: "6063", population: 70, superficie: 1560, nom_offici: "Gars", Urbain_1990_2019: 3.96, Agricole_1990_2019: 3.96, foret_1990_2019: -6.91},
+            {code_insee: "83057", population: 3661, superficie: 4370, nom_offici: "Flassans-sur-Issole", Urbain_1990_2019: 10.38, Agricole_1990_2019: 0.38, foret_1990_2019: -15.94},
+            {code_insee: "83110", population: 1700, superficie: 2050, nom_offici: "Rougiers", Urbain_1990_2019: 13.48, Agricole_1990_2019: 16.47, foret_1990_2019: -33.4},
+            {code_insee: "5178", population: 560, superficie: 4270, nom_offici: "Ventavon", Urbain_1990_2019: 2.15, Agricole_1990_2019: 8.89, foret_1990_2019: -12.26},
+            {code_insee: "5165", population: 244, superficie: 3920, nom_offici: "Savournon", Urbain_1990_2019: 4.93, Agricole_1990_2019: 9.53, foret_1990_2019: -14.68},
+            {code_insee: "84094", population: 584, superficie: 1460, nom_offici: "Puyméras", Urbain_1990_2019: 18.6, Agricole_1990_2019: -23.02, foret_1990_2019: 3.43},
+            {code_insee: "84035", population: 25890, superficie: 4600, nom_offici: "Cavaillon", Urbain_1990_2019: 22.25, Agricole_1990_2019: -17.24, foret_1990_2019: -7.56},
+            {code_insee: "84041", population: 489, superficie: 760, nom_offici: "Crillon-le-Brave", Urbain_1990_2019: 7.64, Agricole_1990_2019: -12.67, foret_1990_2019: 0.88},
+            {code_insee: "4159", population: 89, superficie: 4580, nom_offici: "Redortiers", Urbain_1990_2019: 0.91, Agricole_1990_2019: 5.17, foret_1990_2019: -6.09},
+            {code_insee: "30351", population: 12950, superficie: 1830, nom_offici: "Villeneuve-lès-Avignon", Urbain_1990_2019: -6.95, Agricole_1990_2019: -3.95, foret_1990_2019: -24.21},
+            {code_insee: "84090", population: 663, superficie: 1740, nom_offici: "Peypin-d'Aigues", Urbain_1990_2019: 7.55, Agricole_1990_2019: 17.83, foret_1990_2019: -24.75},
+            {code_insee: "5064", population: 114, superficie: 10800, nom_offici: "La Chapelle-en-Valgaudémar", Urbain_1990_2019: 2.43, Agricole_1990_2019: 0.91, foret_1990_2019: -25.17},
+            {code_insee: "4189", population: 632, superficie: 2110, nom_offici: "Saint-Martin-de-Brômes", Urbain_1990_2019: 7.06, Agricole_1990_2019: 17.87, foret_1990_2019: -29.33},
+            {code_insee: "83055", population: 6024, superficie: 2770, nom_offici: "Fayence", Urbain_1990_2019: 10.27, Agricole_1990_2019: 2.02, foret_1990_2019: -14.02},
+            {code_insee: "83138", population: 2920, superficie: 3400, nom_offici: "Tourrettes", Urbain_1990_2019: 15.93, Agricole_1990_2019: 4.51, foret_1990_2019: -23.12},
+            {code_insee: "13094", population: 2480, superficie: 2900, nom_offici: "Saint-Étienne-du-Grès", Urbain_1990_2019: 16.63, Agricole_1990_2019: -15.01, foret_1990_2019: -3.33},
+            {code_insee: "84102", population: 1318, superficie: 2980, nom_offici: "Roussillon", Urbain_1990_2019: 11.97, Agricole_1990_2019: -6.13, foret_1990_2019: -8.7},
+            {code_insee: "6050", population: 545, superficie: 4100, nom_offici: "Coursegoules", Urbain_1990_2019: 5.6, Agricole_1990_2019: 5.56, foret_1990_2019: -11.15},
+            {code_insee: "6079", population: 21201, superficie: 3140, nom_offici: "Mandelieu-la-Napoule", Urbain_1990_2019: 13.58, Agricole_1990_2019: 6.42, foret_1990_2019: -23.91},
+            {code_insee: "6113", population: 1365, superficie: 940, nom_offici: "Sainte-Agnès", Urbain_1990_2019: 20.5, Agricole_1990_2019: -0.29, foret_1990_2019: -20.21},
+            {code_insee: "5117", population: 109, superficie: 1790, nom_offici: "Ribeyret", Urbain_1990_2019: 1.63, Agricole_1990_2019: 21.32, foret_1990_2019: -23.94},
+            {code_insee: "6110", population: 114, superficie: 2730, nom_offici: "Roubion", Urbain_1990_2019: 5.69, Agricole_1990_2019: 2.2, foret_1990_2019: -5.89},
+            {code_insee: "5075", population: 500, superficie: 2560, nom_offici: "Manteyer", Urbain_1990_2019: 9.06, Agricole_1990_2019: 11, foret_1990_2019: -19.49},
+            {code_insee: "83108", population: 2199, superficie: 3700, nom_offici: "La Roquebrussanne", Urbain_1990_2019: 14.6, Agricole_1990_2019: 13.11, foret_1990_2019: -28.4},
+            {code_insee: "4110", population: 968, superficie: 600, nom_offici: "Mallemoisson", Urbain_1990_2019: 10.53, Agricole_1990_2019: -6.5, foret_1990_2019: -19.43},
+            {code_insee: "83021", population: 2617, superficie: 3490, nom_offici: "Bras", Urbain_1990_2019: 15.65, Agricole_1990_2019: 11.44, foret_1990_2019: -30.89},
+            {code_insee: "13073", population: 5612, superficie: 1330, nom_offici: "Peypin", Urbain_1990_2019: 9.86, Agricole_1990_2019: 5.05, foret_1990_2019: -13.91},
+            {code_insee: "5089", population: 89, superficie: 450, nom_offici: "Montrond", Urbain_1990_2019: 2.56, Agricole_1990_2019: -5.89, foret_1990_2019: -1.33},
+            {code_insee: "83014", population: 237, superficie: 2200, nom_offici: "Baudinard-sur-Verdon", Urbain_1990_2019: 17.13, Agricole_1990_2019: 2.8, foret_1990_2019: -22.01},
+            {code_insee: "6051", population: 98, superficie: 3010, nom_offici: "La Croix-sur-Roudoule", Urbain_1990_2019: 2.06, Agricole_1990_2019: 3.09, foret_1990_2019: -4.15},
+            {code_insee: "5140", population: 335, superficie: 870, nom_offici: "Saint-Étienne-le-Laus", Urbain_1990_2019: 8.03, Agricole_1990_2019: 30.85, foret_1990_2019: -40.89},
+            {code_insee: "6093", population: 256, superficie: 1810, nom_offici: "La Penne", Urbain_1990_2019: 7.74, Agricole_1990_2019: 10.05, foret_1990_2019: -17.79},
+            {code_insee: "4187", population: 38, superficie: 1160, nom_offici: "Saint-Lions", Urbain_1990_2019: 4.86, Agricole_1990_2019: 5, foret_1990_2019: -12},
+            {code_insee: "6098", population: 121, superficie: 2250, nom_offici: "Puget-Rostang", Urbain_1990_2019: 3.73, Agricole_1990_2019: 0, foret_1990_2019: -2.73},
+            {code_insee: "6067", population: 1568, superficie: 700, nom_offici: "Gorbio", Urbain_1990_2019: 25.68, Agricole_1990_2019: 0.93, foret_1990_2019: -27.61},
+            {code_insee: "83059", population: 3353, superficie: 1030, nom_offici: "Forcalqueiret", Urbain_1990_2019: 2.12, Agricole_1990_2019: -10.94, foret_1990_2019: 2.47},
+            {code_insee: "6002", population: 49, superficie: 1290, nom_offici: "Amirat", Urbain_1990_2019: 2.27, Agricole_1990_2019: 5.68, foret_1990_2019: -7.95},
+            {code_insee: "5033", population: 39, superficie: 2030, nom_offici: "Chanousse", Urbain_1990_2019: 2.25, Agricole_1990_2019: 6.99, foret_1990_2019: -12.83},
+            {code_insee: "84044", population: 1164, superficie: 1490, nom_offici: "Entrechaux", Urbain_1990_2019: 17.25, Agricole_1990_2019: -6.17, foret_1990_2019: -12.33},
+            {code_insee: "4092", population: 126, superficie: 1660, nom_offici: "La Garde", Urbain_1990_2019: 3.77, Agricole_1990_2019: 7.62, foret_1990_2019: -15.27},
+            {code_insee: "13067", population: 2662, superficie: 3480, nom_offici: "Orgon", Urbain_1990_2019: 9.95, Agricole_1990_2019: 2.25, foret_1990_2019: -15.53},
+            {code_insee: "83087", population: 5090, superficie: 4800, nom_offici: "Nans-les-Pins", Urbain_1990_2019: 17.12, Agricole_1990_2019: 1.08, foret_1990_2019: -19.77},
+            {code_insee: "4026", population: 158, superficie: 1310, nom_offici: "Bellaffaire", Urbain_1990_2019: 7.04, Agricole_1990_2019: 22.62, foret_1990_2019: -31.31},
+            {code_insee: "84098", population: 622, superficie: 580, nom_offici: "Roaix", Urbain_1990_2019: 30.67, Agricole_1990_2019: -58.33, foret_1990_2019: 23},
+            {code_insee: "5016", population: 288, superficie: 1510, nom_offici: "La Bâtie-Montsaléon", Urbain_1990_2019: 4.95, Agricole_1990_2019: 8.74, foret_1990_2019: -15.83},
+            {code_insee: "13101", population: 3449, superficie: 590, nom_offici: "Saint-Savournin", Urbain_1990_2019: 3.99, Agricole_1990_2019: 1.23, foret_1990_2019: -5.21},
+            {code_insee: "5013", population: 140, superficie: 1950, nom_offici: "Barcillonnette", Urbain_1990_2019: 2.02, Agricole_1990_2019: 12.67, foret_1990_2019: -15.69},
+            {code_insee: "6034", population: 1674, superficie: 750, nom_offici: "Castagniers", Urbain_1990_2019: 19.79, Agricole_1990_2019: 9.01, foret_1990_2019: -19.72},
+            {code_insee: "5081", population: 47, superficie: 2120, nom_offici: "Montclus", Urbain_1990_2019: 4.19, Agricole_1990_2019: 4.79, foret_1990_2019: -9.98},
+            {code_insee: "84139", population: 576, superficie: 710, nom_offici: "Fontaine-de-Vaucluse", Urbain_1990_2019: 19, Agricole_1990_2019: 4.46, foret_1990_2019: -29.27},
+            {code_insee: "13009", population: 852, superficie: 2290, nom_offici: "La Barben", Urbain_1990_2019: 8.24, Agricole_1990_2019: 15.71, foret_1990_2019: -27.77},
+            {code_insee: "84095", population: 842, superficie: 980, nom_offici: "Puyvert", Urbain_1990_2019: 14.23, Agricole_1990_2019: -0.88, foret_1990_2019: -18.47},
+            {code_insee: "6135", population: 202, superficie: 560, nom_offici: "Sigale", Urbain_1990_2019: 15.78, Agricole_1990_2019: -2.61, foret_1990_2019: -12.47},
+            {code_insee: "13116", population: 775, superficie: 460, nom_offici: "Verquières", Urbain_1990_2019: 26.05, Agricole_1990_2019: -32.86, foret_1990_2019: 5.81},
+            {code_insee: "13054", population: 33164, superficie: 2320, nom_offici: "Marignane", Urbain_1990_2019: 5.17, Agricole_1990_2019: 6.44, foret_1990_2019: -2.35},
+            {code_insee: "5139", population: 885, superficie: 18640, nom_offici: "Dévoluy", Urbain_1990_2019: 3.92, Agricole_1990_2019: 13.89, foret_1990_2019: -18.72},
+            {code_insee: "5087", population: 535, superficie: 4880, nom_offici: "Montmaur", Urbain_1990_2019: 8.28, Agricole_1990_2019: 10.78, foret_1990_2019: -21.28},
+            {code_insee: "83092", population: 4767, superficie: 3490, nom_offici: "Pignans", Urbain_1990_2019: 15.04, Agricole_1990_2019: -3.93, foret_1990_2019: -10.43},
+            {code_insee: "30012", population: 4082, superficie: 3120, nom_offici: "Aramon", Urbain_1990_2019: 0.5, Agricole_1990_2019: -13.25, foret_1990_2019: 5},
+            {code_insee: "5142", population: 449, superficie: 2240, nom_offici: "Saint-Firmin", Urbain_1990_2019: 11.8, Agricole_1990_2019: 14.51, foret_1990_2019: -28.39},
+            {code_insee: "26161", population: 43, superficie: 1600, nom_offici: "Lemps", Urbain_1990_2019: 3.73, Agricole_1990_2019: 1.76, foret_1990_2019: -12.61},
+            {code_insee: "5144", population: 115, superficie: 1570, nom_offici: "Saint-Jacques-en-Valgodemard", Urbain_1990_2019: 2.71, Agricole_1990_2019: 17.15, foret_1990_2019: -23.56},
+            {code_insee: "5130", population: 204, superficie: 750, nom_offici: "Saint-Apollinaire", Urbain_1990_2019: 4.03, Agricole_1990_2019: 2.06, foret_1990_2019: -2.08},
+            {code_insee: "6078", population: 327, superficie: 1950, nom_offici: "Malaussène", Urbain_1990_2019: 10.61, Agricole_1990_2019: 4.5, foret_1990_2019: -18.52},
+            {code_insee: "13085", population: 5784, superficie: 3110, nom_offici: "Roquefort-la-Bédoule", Urbain_1990_2019: 7.12, Agricole_1990_2019: 0.39, foret_1990_2019: -7.51},
+            {code_insee: "83080", population: 873, superficie: 7660, nom_offici: "Mons", Urbain_1990_2019: 5.54, Agricole_1990_2019: 5.29, foret_1990_2019: -11.88},
+            {code_insee: "26317", population: 795, superficie: 880, nom_offici: "Saint-Maurice-sur-Eygues", Urbain_1990_2019: 28.91, Agricole_1990_2019: -63.36, foret_1990_2019: 27},
+            {code_insee: "5006", population: 2278, superficie: 6460, nom_offici: "L'Argentière-la-Bessée", Urbain_1990_2019: 6.35, Agricole_1990_2019: 2.6, foret_1990_2019: -14.03},
+            {code_insee: "84134", population: 721, superficie: 1760, nom_offici: "Travaillan", Urbain_1990_2019: 31, Agricole_1990_2019: -42.26, foret_1990_2019: 7.52},
+            {code_insee: "83044", population: 346, superficie: 6350, nom_offici: "Comps-sur-Artuby", Urbain_1990_2019: 7.22, Agricole_1990_2019: 8.28, foret_1990_2019: -18.22},
+            {code_insee: "30221", population: 5528, superficie: 2620, nom_offici: "Roquemaure", Urbain_1990_2019: 8, Agricole_1990_2019: -39, foret_1990_2019: -22},
+            {code_insee: "4073", population: 397, superficie: 4420, nom_offici: "Enchastrayes", Urbain_1990_2019: 4.01, Agricole_1990_2019: 1.69, foret_1990_2019: -12.11},
+            {code_insee: "84056", population: 5213, superficie: 2390, nom_offici: "Jonquières", Urbain_1990_2019: 17.44, Agricole_1990_2019: -13.99, foret_1990_2019: -6.1},
+            {code_insee: "84029", population: 4549, superficie: 1750, nom_offici: "Camaret-sur-Aigues", Urbain_1990_2019: 25.96, Agricole_1990_2019: -31.69, foret_1990_2019: -1.69},
+            {code_insee: "5096", population: 660, superficie: 9830, nom_offici: "Orcières", Urbain_1990_2019: 6.32, Agricole_1990_2019: 6.32, foret_1990_2019: -17.67},
+            {code_insee: "4184", population: 137, superficie: 3360, nom_offici: "Saint-Jurs", Urbain_1990_2019: 1.75, Agricole_1990_2019: 10.75, foret_1990_2019: -13.8},
+            {code_insee: "5027", population: 189, superficie: 10970, nom_offici: "Cervières", Urbain_1990_2019: 2.11, Agricole_1990_2019: 1.27, foret_1990_2019: -16.97},
+            {code_insee: "6077", population: 1249, superficie: 6550, nom_offici: "Lucéram", Urbain_1990_2019: 8.91, Agricole_1990_2019: 3.05, foret_1990_2019: -11.96},
+            {code_insee: "84148", population: 1292, superficie: 2710, nom_offici: "Villes-sur-Auzon", Urbain_1990_2019: 11.64, Agricole_1990_2019: 6.63, foret_1990_2019: -19.09},
+            {code_insee: "84101", population: 431, superficie: 1100, nom_offici: "La Roque-sur-Pernes", Urbain_1990_2019: 10.13, Agricole_1990_2019: 6.73, foret_1990_2019: -16.86},
+            {code_insee: "5110", population: 270, superficie: 2300, nom_offici: "Puy-Saint-Vincent", Urbain_1990_2019: 4.9, Agricole_1990_2019: 6.25, foret_1990_2019: -13.27},
+            {code_insee: "30117", population: 2701, superficie: 3820, nom_offici: "Fourques", Urbain_1990_2019: 41.44, Agricole_1990_2019: -70.89, foret_1990_2019: -5},
+            {code_insee: "84027", population: 2541, superficie: 3240, nom_offici: "Caderousse", Urbain_1990_2019: 23.23, Agricole_1990_2019: -12.38, foret_1990_2019: -0.87},
+            {code_insee: "5045", population: 1161, superficie: 5380, nom_offici: "Crots", Urbain_1990_2019: 8.38, Agricole_1990_2019: 15.33, foret_1990_2019: -27.38},
+            {code_insee: "84147", population: 3395, superficie: 1820, nom_offici: "Villelaure", Urbain_1990_2019: 23.47, Agricole_1990_2019: -3.62, foret_1990_2019: -19.83},
+            {code_insee: "84079", population: 268, superficie: 4710, nom_offici: "Monieux", Urbain_1990_2019: 3.76, Agricole_1990_2019: 17.08, foret_1990_2019: -23.92},
+            {code_insee: "83131", population: 6087, superficie: 3010, nom_offici: "Solliès-Toucas", Urbain_1990_2019: 30.65, Agricole_1990_2019: 4.59, foret_1990_2019: -36.69},
+            {code_insee: "4167", population: 292, superficie: 4590, nom_offici: "La Robine-sur-Galabre", Urbain_1990_2019: 2.67, Agricole_1990_2019: 2.26, foret_1990_2019: -38.76},
+            {code_insee: "84080", population: 13159, superficie: 3900, nom_offici: "Monteux", Urbain_1990_2019: 18.66, Agricole_1990_2019: -14.31, foret_1990_2019: -7.15},
+            {code_insee: "84016", population: 5521, superficie: 2480, nom_offici: "Bédarrides", Urbain_1990_2019: 26.85, Agricole_1990_2019: -37.04, foret_1990_2019: 6.07},
+            {code_insee: "30342", population: 1262, superficie: 1860, nom_offici: "Vénéjan", Urbain_1990_2019: 11.29, Agricole_1990_2019: -15.14, foret_1990_2019: -36},
+            {code_insee: "5022", population: 236, superficie: 3040, nom_offici: "Bréziers", Urbain_1990_2019: 3.26, Agricole_1990_2019: 26.01, foret_1990_2019: -30.98},
+            {code_insee: "13060", population: 6341, superficie: 2010, nom_offici: "Meyreuil", Urbain_1990_2019: 16.5, Agricole_1990_2019: 5.3, foret_1990_2019: -23.95},
+            {code_insee: "4142", population: 44, superficie: 850, nom_offici: "Oppedette", Urbain_1990_2019: 2.17, Agricole_1990_2019: 35.03, foret_1990_2019: -40.79},
+            {code_insee: "13050", population: 9951, superficie: 6530, nom_offici: "Lambesc", Urbain_1990_2019: 4.45, Agricole_1990_2019: 3.38, foret_1990_2019: -8.32},
+            {code_insee: "83120", population: 5877, superficie: 2700, nom_offici: "Saint-Zacharie", Urbain_1990_2019: 14.47, Agricole_1990_2019: 11.34, foret_1990_2019: -28.23},
+            {code_insee: "5156", population: 493, superficie: 2420, nom_offici: "Saint-Sauveur", Urbain_1990_2019: 9.83, Agricole_1990_2019: 32.57, foret_1990_2019: -42.57},
+            {code_insee: "4241", population: 193, superficie: 960, nom_offici: "Villemus", Urbain_1990_2019: 3.27, Agricole_1990_2019: 8.73, foret_1990_2019: -16.64},
+            {code_insee: "84036", population: 3495, superficie: 1350, nom_offici: "Châteauneuf-de-Gadagne", Urbain_1990_2019: 8.95, Agricole_1990_2019: -12.38, foret_1990_2019: 2.6},
+            {code_insee: "73307", population: 578, superficie: 5430, nom_offici: "Valmeinier", Urbain_1990_2019: 0, Agricole_1990_2019: 0, foret_1990_2019: 54},
+            {code_insee: "5100", population: 839, superficie: 1280, nom_offici: "Pelleautier", Urbain_1990_2019: 8.18, Agricole_1990_2019: -1.81, foret_1990_2019: -4.75},
+            {code_insee: "84063", population: 397, superficie: 1200, nom_offici: "Lamotte-du-Rhône", Urbain_1990_2019: 20.03, Agricole_1990_2019: -22.69, foret_1990_2019: -1.17},
+            {code_insee: "6073", population: 652, superficie: 9800, nom_offici: "Isola", Urbain_1990_2019: 4.89, Agricole_1990_2019: 0, foret_1990_2019: -7.46},
+            {code_insee: "4007", population: 70, superficie: 980, nom_offici: "Angles", Urbain_1990_2019: 6.78, Agricole_1990_2019: 5.52, foret_1990_2019: -18.65},
+            {code_insee: "83022", population: 21, superficie: 560, nom_offici: "Brenon", Urbain_1990_2019: 13.29, Agricole_1990_2019: -2.62, foret_1990_2019: -24.19},
+            {code_insee: "84066", population: 287, superficie: 3890, nom_offici: "Lioux", Urbain_1990_2019: 4.06, Agricole_1990_2019: 26.33, foret_1990_2019: -31.07},
+            {code_insee: "83148", population: 12712, superficie: 7390, nom_offici: "Vidauban", Urbain_1990_2019: 10.92, Agricole_1990_2019: -4.95, foret_1990_2019: -10.33},
+            {code_insee: "5035", population: 30, superficie: 2620, nom_offici: "Châteauneuf-d'Oze", Urbain_1990_2019: 1.79, Agricole_1990_2019: 6.14, foret_1990_2019: -10.82},
+            {code_insee: "26055", population: 162, superficie: 5740, nom_offici: "Boulc", Urbain_1990_2019: 0, Agricole_1990_2019: -1, foret_1990_2019: 50},
+            {code_insee: "83139", population: 583, superficie: 2870, nom_offici: "Tourtour", Urbain_1990_2019: 25.43, Agricole_1990_2019: 8.84, foret_1990_2019: -34.64},
+            {code_insee: "84031", population: 30854, superficie: 3790, nom_offici: "Carpentras", Urbain_1990_2019: 2.69, Agricole_1990_2019: -6.55, foret_1990_2019: 0.79},
+            {code_insee: "5040", population: 3106, superficie: 5330, nom_offici: "Chorges", Urbain_1990_2019: 7.72, Agricole_1990_2019: 8.52, foret_1990_2019: -16.28},
+            {code_insee: "83039", population: 144, superficie: 2750, nom_offici: "Châteauvert", Urbain_1990_2019: 8.7, Agricole_1990_2019: 12.47, foret_1990_2019: -25.55},
+            {code_insee: "4156", population: 254, superficie: 3680, nom_offici: "Puimichel", Urbain_1990_2019: 1.41, Agricole_1990_2019: 25.59, foret_1990_2019: -28.21},
+            {code_insee: "5101", population: 1133, superficie: 14480, nom_offici: "Vallouise-Pelvoux", Urbain_1990_2019: 4.07, Agricole_1990_2019: 1.67, foret_1990_2019: -46.68},
+            {code_insee: "83111", population: 2138, superficie: 1070, nom_offici: "Sainte-Anastasie-sur-Issole", Urbain_1990_2019: 17.3, Agricole_1990_2019: 6.21, foret_1990_2019: -25.79},
+            {code_insee: "84058", population: 453, superficie: 1070, nom_offici: "Lacoste", Urbain_1990_2019: 10.72, Agricole_1990_2019: 8.9, foret_1990_2019: -18.62},
+            {code_insee: "13100", population: 9547, superficie: 8910, nom_offici: "Saint-Rémy-de-Provence", Urbain_1990_2019: 13.51, Agricole_1990_2019: -7.51, foret_1990_2019: -7.52},
+            {code_insee: "6070", population: 606, superficie: 5290, nom_offici: "Gréolières", Urbain_1990_2019: 14.74, Agricole_1990_2019: 5.44, foret_1990_2019: -21.43},
+            {code_insee: "83070", population: 6431, superficie: 2960, nom_offici: "Le Lavandou", Urbain_1990_2019: 26.81, Agricole_1990_2019: 3.4, foret_1990_2019: -34.2},
+            {code_insee: "83097", population: 5620, superficie: 5630, nom_offici: "Pourrières", Urbain_1990_2019: 18.4, Agricole_1990_2019: -11.36, foret_1990_2019: -10.79},
+            {code_insee: "13057", population: 537, superficie: 160, nom_offici: "Mas-Blanc-des-Alpilles", Urbain_1990_2019: 20.1, Agricole_1990_2019: -8.76, foret_1990_2019: -9.33},
+            {code_insee: "6082", population: 127, superficie: 1210, nom_offici: "Massoins", Urbain_1990_2019: 8.32, Agricole_1990_2019: 3.39, foret_1990_2019: -10.41},
+            {code_insee: "5058", population: 189, superficie: 8820, nom_offici: "Freissinières", Urbain_1990_2019: 2.57, Agricole_1990_2019: -0.23, foret_1990_2019: -13.05},
+            {code_insee: "6049", population: 108, superficie: 1570, nom_offici: "Courmes", Urbain_1990_2019: 8.84, Agricole_1990_2019: 4.92, foret_1990_2019: -19.67},
+            {code_insee: "4231", population: 242, superficie: 2850, nom_offici: "Valernes", Urbain_1990_2019: 3.81, Agricole_1990_2019: 11.82, foret_1990_2019: -23.75},
+            {code_insee: "13032", population: 8349, superficie: 3410, nom_offici: "Éguilles", Urbain_1990_2019: -1.72, Agricole_1990_2019: 9.89, foret_1990_2019: -8.36},
+            {code_insee: "83154", population: 808, superficie: 1760, nom_offici: "Saint-Antonin-du-Var", Urbain_1990_2019: 15.16, Agricole_1990_2019: -2.6, foret_1990_2019: -13.33},
+            {code_insee: "4097", population: 374, superficie: 3730, nom_offici: "La Javie", Urbain_1990_2019: 4.54, Agricole_1990_2019: 2.61, foret_1990_2019: -10.96},
+            {code_insee: "4134", population: 544, superficie: 2730, nom_offici: "La Motte-du-Caire", Urbain_1990_2019: 6.36, Agricole_1990_2019: 7.77, foret_1990_2019: -16.91},
+            {code_insee: "83086", population: 9882, superficie: 6660, nom_offici: "Le Muy", Urbain_1990_2019: 13.4, Agricole_1990_2019: 5.12, foret_1990_2019: -20.98},
+            {code_insee: "6097", population: 339, superficie: 2230, nom_offici: "Pierrefeu", Urbain_1990_2019: 14.39, Agricole_1990_2019: 4.56, foret_1990_2019: -18.77},
+            {code_insee: "13031", population: 4023, superficie: 290, nom_offici: "La Destrousse", Urbain_1990_2019: -7.61, Agricole_1990_2019: 3.52, foret_1990_2019: -6.43},
+            {code_insee: "5181", population: 290, superficie: 7750, nom_offici: "Villar-d'Arêne", Urbain_1990_2019: 5.26, Agricole_1990_2019: 1.86, foret_1990_2019: -13.31},
+            {code_insee: "84112", population: 695, superficie: 3820, nom_offici: "Saint-Martin-de-Castillon", Urbain_1990_2019: 7.04, Agricole_1990_2019: 18.58, foret_1990_2019: -26.52},
+            {code_insee: "83136", population: 2636, superficie: 3750, nom_offici: "Le Thoronet", Urbain_1990_2019: 13.88, Agricole_1990_2019: 14.53, foret_1990_2019: -25.9},
+            {code_insee: "5176", population: 285, superficie: 1190, nom_offici: "Valserres", Urbain_1990_2019: 4.92, Agricole_1990_2019: 29.08, foret_1990_2019: -33.03},
+            {code_insee: "26104", population: 90, superficie: 1940, nom_offici: "Cornillac", Urbain_1990_2019: 2.88, Agricole_1990_2019: 18.92, foret_1990_2019: -21.29},
+            {code_insee: "13025", population: 2331, superficie: 1320, nom_offici: "Châteauneuf-le-Rouge", Urbain_1990_2019: 18.11, Agricole_1990_2019: 13.3, foret_1990_2019: -36.14},
+            {code_insee: "83134", population: 1899, superficie: 1730, nom_offici: "Taradeau", Urbain_1990_2019: 17.13, Agricole_1990_2019: -0.84, foret_1990_2019: -17.79},
+            {code_insee: "84088", population: 10433, superficie: 5110, nom_offici: "Pernes-les-Fontaines", Urbain_1990_2019: 10.95, Agricole_1990_2019: -14.24, foret_1990_2019: 1.72},
+            {code_insee: "13108", population: 15525, superficie: 7400, nom_offici: "Tarascon", Urbain_1990_2019: 19.62, Agricole_1990_2019: -15.68, foret_1990_2019: -5.67},
+            {code_insee: "30251", population: 537, superficie: 980, nom_offici: "Saint-Étienne-des-Sorts", Urbain_1990_2019: 0.88, Agricole_1990_2019: 19.71, foret_1990_2019: -26.24},
+            {code_insee: "5103", population: 784, superficie: 1550, nom_offici: "Le Poët", Urbain_1990_2019: 7.35, Agricole_1990_2019: -0.68, foret_1990_2019: -4.74},
+            {code_insee: "26040", population: 78, superficie: 2460, nom_offici: "Beaurières", Urbain_1990_2019: 6.67, Agricole_1990_2019: 0, foret_1990_2019: 35.33},
+            {code_insee: "6096", population: 99, superficie: 3130, nom_offici: "Pierlas", Urbain_1990_2019: 2.21, Agricole_1990_2019: 1.47, foret_1990_2019: -5.15},
+            {code_insee: "26030", population: 4, superficie: 1210, nom_offici: "La Bâtie-des-Fonds", Urbain_1990_2019: 4.17, Agricole_1990_2019: 0, foret_1990_2019: 0.83},
+            {code_insee: "84068", population: 1031, superficie: 2020, nom_offici: "Lourmarin", Urbain_1990_2019: 11.94, Agricole_1990_2019: 16.25, foret_1990_2019: -28.81},
+            {code_insee: "5073", population: 336, superficie: 2200, nom_offici: "Lazer", Urbain_1990_2019: 5.27, Agricole_1990_2019: 12.07, foret_1990_2019: -16.59},
+            {code_insee: "5128", population: 708, superficie: 3860, nom_offici: "Saint-André-d'Embrun", Urbain_1990_2019: 11, Agricole_1990_2019: 22.2, foret_1990_2019: -35.6},
+            {code_insee: "5066", population: 7, superficie: 710, nom_offici: "La Haute-Beaume", Urbain_1990_2019: 2.03, Agricole_1990_2019: 3.03, foret_1990_2019: -6.06},
+            {code_insee: "4040", population: 62, superficie: 2570, nom_offici: "Le Castellard-Mélan", Urbain_1990_2019: 2.54, Agricole_1990_2019: 13.93, foret_1990_2019: -18.65},
+            {code_insee: "83091", population: 6084, superficie: 5840, nom_offici: "Pierrefeu-du-Var", Urbain_1990_2019: 15.41, Agricole_1990_2019: -14.38, foret_1990_2019: -4.73},
+            {code_insee: "4209", population: 7776, superficie: 5020, nom_offici: "Sisteron", Urbain_1990_2019: 2.44, Agricole_1990_2019: 10.8, foret_1990_2019: -14.45},
+            {code_insee: "84132", population: 8887, superficie: 3550, nom_offici: "Le Thor", Urbain_1990_2019: 11.47, Agricole_1990_2019: -11.3, foret_1990_2019: -0.9},
+            {code_insee: "6024", population: 168, superficie: 2430, nom_offici: "Briançonnet", Urbain_1990_2019: 5.69, Agricole_1990_2019: 5.69, foret_1990_2019: -13.6},
+            {code_insee: "6059", population: 2155, superficie: 950, nom_offici: "Èze", Urbain_1990_2019: 21.81, Agricole_1990_2019: 4.55, foret_1990_2019: -27},
+            {code_insee: "26022", population: 89, superficie: 1720, nom_offici: "Ballons", Urbain_1990_2019: 4.89, Agricole_1990_2019: 21.63, foret_1990_2019: -28.78},
+            {code_insee: "5051", population: 24, superficie: 1440, nom_offici: "Étoile-Saint-Cyrice", Urbain_1990_2019: 2.92, Agricole_1990_2019: 20.84, foret_1990_2019: -24.41},
+            {code_insee: "13013", population: 1978, superficie: 1300, nom_offici: "Belcodène", Urbain_1990_2019: 15.13, Agricole_1990_2019: 4.3, foret_1990_2019: -20.43},
+            {code_insee: "84075", population: 453, superficie: 3680, nom_offici: "Méthamis", Urbain_1990_2019: 7.57, Agricole_1990_2019: 9.44, foret_1990_2019: -19.08},
+            {code_insee: "26229", population: 89, superficie: 730, nom_offici: "La Penne-sur-l'Ouvèze", Urbain_1990_2019: 8.55, Agricole_1990_2019: -6.37, foret_1990_2019: -5.84},
+            {code_insee: "83089", population: 638, superficie: 3970, nom_offici: "Ollières", Urbain_1990_2019: 18.88, Agricole_1990_2019: 6.23, foret_1990_2019: -26.11},
+            {code_insee: "6146", population: 147, superficie: 1010, nom_offici: "Tournefort", Urbain_1990_2019: 6.6, Agricole_1990_2019: 5.38, foret_1990_2019: -13.2},
+            {code_insee: "5053", population: 523, superficie: 3460, nom_offici: "Garde-Colombe", Urbain_1990_2019: 6.02, Agricole_1990_2019: 1.06, foret_1990_2019: -10.09},
+            {code_insee: "4115", population: 118, superficie: 3270, nom_offici: "Méailles", Urbain_1990_2019: 1.33, Agricole_1990_2019: 8.17, foret_1990_2019: -11.75},
+            {code_insee: "6021", population: 728, superficie: 670, nom_offici: "Bonson", Urbain_1990_2019: 12.44, Agricole_1990_2019: -6.19, foret_1990_2019: -6.81},
+            {code_insee: "6129", population: 295, superficie: 3230, nom_offici: "Saint-Sauveur-sur-Tinée", Urbain_1990_2019: 4.52, Agricole_1990_2019: 0.56, foret_1990_2019: -5.78},
+            {code_insee: "5172", population: 301, superficie: 1870, nom_offici: "Trescléoux", Urbain_1990_2019: 9.39, Agricole_1990_2019: 5.22, foret_1990_2019: -16.57},
+            {code_insee: "84096", population: 791, superficie: 1880, nom_offici: "Rasteau", Urbain_1990_2019: 30.46, Agricole_1990_2019: -64.21, foret_1990_2019: 31.88},
+            {code_insee: "84084", population: 1418, superficie: 1460, nom_offici: "La Motte-d'Aigues", Urbain_1990_2019: 10.34, Agricole_1990_2019: -1.08, foret_1990_2019: -9.74},
+            {code_insee: "84115", population: 504, superficie: 490, nom_offici: "Saint-Pierre-de-Vassols", Urbain_1990_2019: 22.45, Agricole_1990_2019: -27.8, foret_1990_2019: -1.02},
+            {code_insee: "84020", population: 1166, superficie: 5110, nom_offici: "Bonnieux", Urbain_1990_2019: 12.48, Agricole_1990_2019: 10.75, foret_1990_2019: -24.53},
+            {code_insee: "84103", population: 682, superficie: 2830, nom_offici: "Rustrel", Urbain_1990_2019: 11.09, Agricole_1990_2019: 20.14, foret_1990_2019: -34.26},
+            {code_insee: "5062", population: 176, superficie: 2190, nom_offici: "Le Glaizil", Urbain_1990_2019: 4.76, Agricole_1990_2019: 3.27, foret_1990_2019: -7.83},
+            {code_insee: "13015", population: 15367, superficie: 2180, nom_offici: "Bouc-Bel-Air", Urbain_1990_2019: 11.03, Agricole_1990_2019: 3.36, foret_1990_2019: -15},
+            {code_insee: "4157", population: 666, superficie: 3540, nom_offici: "Puimoisson", Urbain_1990_2019: 2.1, Agricole_1990_2019: -5, foret_1990_2019: 2.71},
+            {code_insee: "83106", population: 5489, superficie: 2030, nom_offici: "Rocbaron", Urbain_1990_2019: 5.67, Agricole_1990_2019: 2.1, foret_1990_2019: -10.59},
+            {code_insee: "26154", population: 221, superficie: 2580, nom_offici: "Lachau", Urbain_1990_2019: 7.02, Agricole_1990_2019: 10.76, foret_1990_2019: -19.3},
+            {code_insee: "6022", population: 550, superficie: 1230, nom_offici: "Bouyon", Urbain_1990_2019: 11.83, Agricole_1990_2019: 0.5, foret_1990_2019: -14.17},
+            {code_insee: "84076", population: 1434, superficie: 3170, nom_offici: "Mirabeau", Urbain_1990_2019: 11.47, Agricole_1990_2019: 16.54, foret_1990_2019: -26.89},
+            {code_insee: "4069", population: 111, superficie: 2040, nom_offici: "Demandolx", Urbain_1990_2019: 5.69, Agricole_1990_2019: 0.7, foret_1990_2019: -4.89},
+            {code_insee: "84024", population: 947, superficie: 1900, nom_offici: "Cabrières-d'Aigues", Urbain_1990_2019: 3.47, Agricole_1990_2019: 10.98, foret_1990_2019: -13.8},
+            {code_insee: "4067", population: 59, superficie: 1040, nom_offici: "Curel", Urbain_1990_2019: 2.49, Agricole_1990_2019: 2.73, foret_1990_2019: -10.47},
+            {code_insee: "83031", population: 4866, superficie: 7360, nom_offici: "Le Cannet-des-Maures", Urbain_1990_2019: 9.11, Agricole_1990_2019: 1.61, foret_1990_2019: -12.6},
+            {code_insee: "5050", population: 792, superficie: 1390, nom_offici: "Espinasses", Urbain_1990_2019: 6.42, Agricole_1990_2019: 18.69, foret_1990_2019: -22.5},
+            {code_insee: "5076", population: 105, superficie: 1060, nom_offici: "Méreuil", Urbain_1990_2019: 3.47, Agricole_1990_2019: 8.22, foret_1990_2019: -18.03},
+            {code_insee: "4162", population: 264, superficie: 2300, nom_offici: "Revest-des-Brousses", Urbain_1990_2019: 6.68, Agricole_1990_2019: 16.47, foret_1990_2019: -24.35},
+            {code_insee: "4104", population: 387, superficie: 2100, nom_offici: "Limans", Urbain_1990_2019: 3.41, Agricole_1990_2019: 16.65, foret_1990_2019: -22.83},
+            {code_insee: "6058", population: 621, superficie: 2550, nom_offici: "Escragnolles", Urbain_1990_2019: 7.22, Agricole_1990_2019: 5.91, foret_1990_2019: -16.59},
+            {code_insee: "83017", population: 2387, superficie: 1340, nom_offici: "Belgentier", Urbain_1990_2019: 20.59, Agricole_1990_2019: 6.3, foret_1990_2019: -27.37},
+            {code_insee: "6108", population: 5552, superficie: 630, nom_offici: "La Roquette-sur-Siagne", Urbain_1990_2019: 14.34, Agricole_1990_2019: 3.73, foret_1990_2019: -17.76},
+            {code_insee: "4087", population: 131, superficie: 820, nom_offici: "Fontienne", Urbain_1990_2019: 7.58, Agricole_1990_2019: 25.96, foret_1990_2019: -33.54},
+            {code_insee: "5079", population: 968, superficie: 9790, nom_offici: "Le Monêtier-les-Bains", Urbain_1990_2019: 2.05, Agricole_1990_2019: -1.14, foret_1990_2019: -42.96},
+            {code_insee: "30081", population: 975, superficie: 1320, nom_offici: "Chusclan", Urbain_1990_2019: -14, Agricole_1990_2019: -34, foret_1990_2019: -48},
+            {code_insee: "13003", population: 2833, superficie: 1680, nom_offici: "Alleins", Urbain_1990_2019: 11.92, Agricole_1990_2019: -8.15, foret_1990_2019: -3.1},
+            {code_insee: "84110", population: 27, superficie: 1930, nom_offici: "Saint-Léger-du-Ventoux", Urbain_1990_2019: 4.03, Agricole_1990_2019: -0.16, foret_1990_2019: -7.29},
+            {code_insee: "84106", population: 2639, superficie: 1980, nom_offici: "Sainte-Cécile-les-Vignes", Urbain_1990_2019: 46.61, Agricole_1990_2019: -53.16, foret_1990_2019: 4.24},
+            {code_insee: "30276", population: 3651, superficie: 8980, nom_offici: "Saint-Laurent-d'Aigouze", Urbain_1990_2019: 18.18, Agricole_1990_2019: 13.18, foret_1990_2019: -2},
+            {code_insee: "6154", population: 517, superficie: 2530, nom_offici: "Valderoure", Urbain_1990_2019: 13.18, Agricole_1990_2019: 15.81, foret_1990_2019: -30.59},
+            {code_insee: "84109", population: 170, superficie: 490, nom_offici: "Saint-Hippolyte-le-Graveyron", Urbain_1990_2019: 19.24, Agricole_1990_2019: -37.71, foret_1990_2019: 17.47},
+            {code_insee: "13030", population: 5949, superficie: 3880, nom_offici: "Cuges-les-Pins", Urbain_1990_2019: 9.23, Agricole_1990_2019: 3.36, foret_1990_2019: -14.59},
+            {code_insee: "5078", population: 296, superficie: 720, nom_offici: "Monêtier-Allemont", Urbain_1990_2019: 3.96, Agricole_1990_2019: -9.22, foret_1990_2019: -6},
+            {code_insee: "4107", population: 5, superficie: 2990, nom_offici: "Majastres", Urbain_1990_2019: 1, Agricole_1990_2019: 0, foret_1990_2019: -3.5},
+            {code_insee: "5032", population: 139, superficie: 9850, nom_offici: "Champoléon", Urbain_1990_2019: 2.59, Agricole_1990_2019: 1.59, foret_1990_2019: -10.18},
+            {code_insee: "83085", population: 3050, superficie: 2810, nom_offici: "La Motte", Urbain_1990_2019: 18.57, Agricole_1990_2019: -12.41, foret_1990_2019: -11.75},
+            {code_insee: "84081", population: 8996, superficie: 1030, nom_offici: "Morières-lès-Avignon", Urbain_1990_2019: 12.39, Agricole_1990_2019: -22.8, foret_1990_2019: 9.41},
+            {code_insee: "4039", population: 1454, superficie: 11780, nom_offici: "Castellane", Urbain_1990_2019: 8.37, Agricole_1990_2019: 2.82, foret_1990_2019: -14.17},
+            {code_insee: "26374", population: 19, superficie: 1080, nom_offici: "Villebois-les-Pins", Urbain_1990_2019: 1.74, Agricole_1990_2019: 12.79, foret_1990_2019: -14.53},
+            {code_insee: "13066", population: 5918, superficie: 2790, nom_offici: "Noves", Urbain_1990_2019: 12.71, Agricole_1990_2019: -9.67, foret_1990_2019: -0.75},
+            {code_insee: "30003", population: 8707, superficie: 5780, nom_offici: "Aigues-Mortes", Urbain_1990_2019: 0, Agricole_1990_2019: 0, foret_1990_2019: 0},
+            {code_insee: "84135", population: 1702, superficie: 1850, nom_offici: "Uchaux", Urbain_1990_2019: 10.93, Agricole_1990_2019: -1.64, foret_1990_2019: -11.05},
+            {code_insee: "6025", population: 1432, superficie: 1860, nom_offici: "Le Broc", Urbain_1990_2019: 13.25, Agricole_1990_2019: 6.75, foret_1990_2019: -21.5},
+            {code_insee: "4036", population: 967, superficie: 2220, nom_offici: "Le Brusquet", Urbain_1990_2019: 11.31, Agricole_1990_2019: 8.15, foret_1990_2019: -22.87},
+            {code_insee: "4072", population: 113, superficie: 2300, nom_offici: "Draix", Urbain_1990_2019: 2.62, Agricole_1990_2019: 0.05, foret_1990_2019: -4.19},
+            {code_insee: "84034", population: 5499, superficie: 1820, nom_offici: "Caumont-sur-Durance", Urbain_1990_2019: 21.23, Agricole_1990_2019: -16.54, foret_1990_2019: -7.07},
+            {code_insee: "13113", population: 8420, superficie: 2050, nom_offici: "Venelles", Urbain_1990_2019: -0.88, Agricole_1990_2019: 14.66, foret_1990_2019: -15.41},
+            {code_insee: "83030", population: 1920, superficie: 2250, nom_offici: "Camps-la-Source", Urbain_1990_2019: 15.65, Agricole_1990_2019: 9.32, foret_1990_2019: -26.97},
+            {code_insee: "5151", population: 1122, superficie: 5550, nom_offici: "Saint-Martin-de-Queyrières", Urbain_1990_2019: 5.48, Agricole_1990_2019: 2.16, foret_1990_2019: -11.24},
+            {code_insee: "13083", population: 4186, superficie: 940, nom_offici: "Rognonas", Urbain_1990_2019: -0.3, Agricole_1990_2019: 7.46, foret_1990_2019: 0.02},
+            {code_insee: "84022", population: 256, superficie: 950, nom_offici: "Buisson", Urbain_1990_2019: 32.29, Agricole_1990_2019: -38.47, foret_1990_2019: 2.76},
+            {code_insee: "30084", population: 597, superficie: 520, nom_offici: "Codolet", Urbain_1990_2019: 5, Agricole_1990_2019: -52, foret_1990_2019: 6},
+            {code_insee: "6132", population: 432, superficie: 8680, nom_offici: "Saorge", Urbain_1990_2019: 2.64, Agricole_1990_2019: 1.42, foret_1990_2019: -3.47},
+            {code_insee: "4151", population: 530, superficie: 1090, nom_offici: "Pierrerue", Urbain_1990_2019: 6.11, Agricole_1990_2019: -11.15, foret_1990_2019: 3.42},
+            {code_insee: "4172", population: 732, superficie: 2600, nom_offici: "Roumoules", Urbain_1990_2019: 4.06, Agricole_1990_2019: 1.67, foret_1990_2019: -7.23},
+            {code_insee: "6130", population: 3662, superficie: 5070, nom_offici: "Saint-Vallier-de-Thiey", Urbain_1990_2019: 13.42, Agricole_1990_2019: 4.09, foret_1990_2019: -20.81},
+            {code_insee: "84025", population: 1741, superficie: 1470, nom_offici: "Cabrières-d'Avignon", Urbain_1990_2019: 14.69, Agricole_1990_2019: 6.41, foret_1990_2019: -21.92},
+            {code_insee: "13036", population: 4289, superficie: 2080, nom_offici: "Eyragues", Urbain_1990_2019: 8.28, Agricole_1990_2019: -18.23, foret_1990_2019: 10.49},
+            {code_insee: "4177", population: 50, superficie: 2280, nom_offici: "Hautes-Duyes", Urbain_1990_2019: 0.83, Agricole_1990_2019: 4.5, foret_1990_2019: -7.26},
+            {code_insee: "4200", population: 679, superficie: 1440, nom_offici: "Salignac", Urbain_1990_2019: 5.45, Agricole_1990_2019: 16.91, foret_1990_2019: -23.5},
+            {code_insee: "5131", population: 75, superficie: 1320, nom_offici: "Saint-Auban-d'Oze", Urbain_1990_2019: 1.93, Agricole_1990_2019: 15.42, foret_1990_2019: -19.35},
+            {code_insee: "6084", population: 10847, superficie: 1350, nom_offici: "Mouans-Sartoux", Urbain_1990_2019: 0.93, Agricole_1990_2019: 8.2, foret_1990_2019: -4.34},
+            {code_insee: "4163", population: 487, superficie: 4350, nom_offici: "Revest-du-Bion", Urbain_1990_2019: 5.23, Agricole_1990_2019: -19.79, foret_1990_2019: 13.02},
+            {code_insee: "5068", population: 465, superficie: 2270, nom_offici: "Jarjayes", Urbain_1990_2019: 6.42, Agricole_1990_2019: 33.17, foret_1990_2019: -43.35},
+            {code_insee: "4041", population: 300, superficie: 1890, nom_offici: "Le Castellet", Urbain_1990_2019: 6.38, Agricole_1990_2019: 24.38, foret_1990_2019: -33.25},
+            {code_insee: "13007", population: 12986, superficie: 4460, nom_offici: "Auriol", Urbain_1990_2019: 6.48, Agricole_1990_2019: 13.26, foret_1990_2019: -21.22},
+            {code_insee: "6131", population: 47, superficie: 960, nom_offici: "Sallagriffon", Urbain_1990_2019: 8.72, Agricole_1990_2019: 5.11, foret_1990_2019: -15.22},
+            {code_insee: "84009", population: 1723, superficie: 2770, nom_offici: "La Bastide-des-Jourdans", Urbain_1990_2019: 10.47, Agricole_1990_2019: 15.84, foret_1990_2019: -25.58},
+            {code_insee: "84111", population: 335, superficie: 360, nom_offici: "Saint-Marcellin-lès-Vaison", Urbain_1990_2019: 30.86, Agricole_1990_2019: -3.86, foret_1990_2019: -27.79},
+            {code_insee: "84125", population: 74, superficie: 880, nom_offici: "Savoillan", Urbain_1990_2019: 9.34, Agricole_1990_2019: 8.86, foret_1990_2019: -19.93},
+            {code_insee: "6162", population: 741, superficie: 9180, nom_offici: "La Brigue", Urbain_1990_2019: 4.84, Agricole_1990_2019: 1.92, foret_1990_2019: -11.34},
+            {code_insee: "83124", population: 2852, superficie: 8870, nom_offici: "Seillans", Urbain_1990_2019: 13.12, Agricole_1990_2019: 4, foret_1990_2019: -18.81},
+            {code_insee: "84067", population: 2481, superficie: 1130, nom_offici: "Loriol-du-Comtat", Urbain_1990_2019: 7, Agricole_1990_2019: -2, foret_1990_2019: -5},
+            {code_insee: "84136", population: 1192, superficie: 900, nom_offici: "Vacqueyras", Urbain_1990_2019: 47.53, Agricole_1990_2019: -65.04, foret_1990_2019: 16.14},
+            {code_insee: "5029", population: 955, superficie: 1000, nom_offici: "Chabottes", Urbain_1990_2019: 16.43, Agricole_1990_2019: 9, foret_1990_2019: -29.86},
+            {code_insee: "4195", population: 613, superficie: 3210, nom_offici: "Saint-Pons", Urbain_1990_2019: 10.5, Agricole_1990_2019: 7.27, foret_1990_2019: -20.37},
+            {code_insee: "83025", population: 1456, superficie: 3670, nom_offici: "Brue-Auriac", Urbain_1990_2019: 12.9, Agricole_1990_2019: 6.14, foret_1990_2019: -19.58},
+            {code_insee: "4061", population: 548, superficie: 8180, nom_offici: "Colmars", Urbain_1990_2019: 5.67, Agricole_1990_2019: 3.54, foret_1990_2019: -9.67},
+            {code_insee: "4201", population: 125, superficie: 320, nom_offici: "Saumane", Urbain_1990_2019: -0.11, Agricole_1990_2019: 35.56, foret_1990_2019: -36.44},
+            {code_insee: "6007", population: 3346, superficie: 550, nom_offici: "Auribeau-sur-Siagne", Urbain_1990_2019: 8.5, Agricole_1990_2019: 10.5, foret_1990_2019: -18.75},
+            {code_insee: "13114", population: 5613, superficie: 2630, nom_offici: "Ventabren", Urbain_1990_2019: 1.86, Agricole_1990_2019: 7.86, foret_1990_2019: -12},
+            {code_insee: "83023", population: 17846, superficie: 7050, nom_offici: "Brignoles", Urbain_1990_2019: 10.77, Agricole_1990_2019: 0.39, foret_1990_2019: -12.28},
+            {code_insee: "13102", population: 6689, superficie: 470, nom_offici: "Saint-Victoret", Urbain_1990_2019: -2.46, Agricole_1990_2019: 8.08, foret_1990_2019: -4.62},
+            {code_insee: "84069", population: 2759, superficie: 4530, nom_offici: "Malaucène", Urbain_1990_2019: 12.99, Agricole_1990_2019: 15.22, foret_1990_2019: -28.53},
+            {code_insee: "13086", population: 8823, superficie: 2380, nom_offici: "Roquevaire", Urbain_1990_2019: -4.99, Agricole_1990_2019: 12.95, foret_1990_2019: -9.59},
+            {code_insee: "26367", population: 632, superficie: 3170, nom_offici: "Venterol", Urbain_1990_2019: 8.51, Agricole_1990_2019: -8.08, foret_1990_2019: -0.96},
+            {code_insee: "4066", population: 577, superficie: 2890, nom_offici: "Curbans", Urbain_1990_2019: 7.87, Agricole_1990_2019: 20.62, foret_1990_2019: -29.36},
+            {code_insee: "83046", population: 2166, superficie: 4430, nom_offici: "Cotignac", Urbain_1990_2019: 19.61, Agricole_1990_2019: 0.38, foret_1990_2019: -19.99},
+            {code_insee: "84128", population: 44, superficie: 940, nom_offici: "Sivergues", Urbain_1990_2019: 1.13, Agricole_1990_2019: 11.77, foret_1990_2019: -12.89},
+            {code_insee: "26357", population: 2001, superficie: 2350, nom_offici: "Tulette", Urbain_1990_2019: 6.09, Agricole_1990_2019: -23.73, foret_1990_2019: 12.36},
+            {code_insee: "38299", population: 134, superficie: 3470, nom_offici: "Pellafol", Urbain_1990_2019: 4.35, Agricole_1990_2019: -4.65, foret_1990_2019: 0.26},
+            {code_insee: "84143", population: 1069, superficie: 3500, nom_offici: "Venasque", Urbain_1990_2019: 10.14, Agricole_1990_2019: 15.74, foret_1990_2019: -27.09},
+            {code_insee: "83063", population: 1848, superficie: 7660, nom_offici: "La Garde-Freinet", Urbain_1990_2019: 12.13, Agricole_1990_2019: 6.73, foret_1990_2019: -18.4},
+            {code_insee: "4106", population: 373, superficie: 2250, nom_offici: "Lurs", Urbain_1990_2019: 5.8, Agricole_1990_2019: 8.68, foret_1990_2019: -14.97},
+            {code_insee: "83115", population: 14394, superficie: 8160, nom_offici: "Sainte-Maxime", Urbain_1990_2019: 7.38, Agricole_1990_2019: 6.7, foret_1990_2019: -15.62},
+            {code_insee: "5107", population: 471, superficie: 1540, nom_offici: "Puy-Saint-André", Urbain_1990_2019: 3.02, Agricole_1990_2019: 0.81, foret_1990_2019: -13.47},
+            {code_insee: "83013", population: 215, superficie: 1180, nom_offici: "La Bastide", Urbain_1990_2019: 15.87, Agricole_1990_2019: -0.09, foret_1990_2019: -19.26},
+            {code_insee: "83036", population: 7895, superficie: 1670, nom_offici: "Cavalaire-sur-Mer", Urbain_1990_2019: 30.95, Agricole_1990_2019: 1.03, foret_1990_2019: -33.01},
+            {code_insee: "26193", population: 444, superficie: 3330, nom_offici: "Montbrun-les-Bains", Urbain_1990_2019: 8.28, Agricole_1990_2019: -5.36, foret_1990_2019: -5.32},
+            {code_insee: "5037", population: 536, superficie: 710, nom_offici: "Châteauvieux", Urbain_1990_2019: 2.97, Agricole_1990_2019: 18.55, foret_1990_2019: -24.12},
+            {code_insee: "13042", population: 6678, superficie: 3280, nom_offici: "Gémenos", Urbain_1990_2019: 10.01, Agricole_1990_2019: 5.54, foret_1990_2019: -16.87},
+            {code_insee: "5019", population: 150, superficie: 2960, nom_offici: "La Beaume", Urbain_1990_2019: 2.46, Agricole_1990_2019: 11.26, foret_1990_2019: -14.41},
+            {code_insee: "4034", population: 1114, superficie: 720, nom_offici: "La Brillanne", Urbain_1990_2019: 8.19, Agricole_1990_2019: -0.62, foret_1990_2019: -6.92},
+            {code_insee: "4127", population: 333, superficie: 1210, nom_offici: "Montfort", Urbain_1990_2019: 4.92, Agricole_1990_2019: 12.16, foret_1990_2019: -24.1},
+            {code_insee: "83045", population: 891, superficie: 3710, nom_offici: "Correns", Urbain_1990_2019: 8.77, Agricole_1990_2019: 18.69, foret_1990_2019: -28.69},
+            {code_insee: "13024", population: 2634, superficie: 1440, nom_offici: "Charleval", Urbain_1990_2019: 17.4, Agricole_1990_2019: -17.74, foret_1990_2019: -3.02},
+            {code_insee: "84042", population: 1849, superficie: 3270, nom_offici: "Cucuron", Urbain_1990_2019: 10.44, Agricole_1990_2019: 4.46, foret_1990_2019: -13.89},
+            {code_insee: "6125", population: 146, superficie: 4000, nom_offici: "Saint-Martin-d'Entraunes", Urbain_1990_2019: 2.42, Agricole_1990_2019: 4.94, foret_1990_2019: -7.13},
+            {code_insee: "6008", population: 50, superficie: 1830, nom_offici: "Auvare", Urbain_1990_2019: 4.86, Agricole_1990_2019: 1.39, foret_1990_2019: -3.25},
+            {code_insee: "5018", population: 325, superficie: 910, nom_offici: "La Bâtie-Vieille", Urbain_1990_2019: 7.73, Agricole_1990_2019: 6.25, foret_1990_2019: -14.98},
+            {code_insee: "4143", population: 6042, superficie: 3840, nom_offici: "Oraison", Urbain_1990_2019: 15.95, Agricole_1990_2019: -1.61, foret_1990_2019: -18.67},
+            {code_insee: "6150", population: 3012, superficie: 740, nom_offici: "La Turbie", Urbain_1990_2019: 13.45, Agricole_1990_2019: 0, foret_1990_2019: -13.45},
+            {code_insee: "83135", population: 1444, superficie: 3110, nom_offici: "Tavernes", Urbain_1990_2019: 11.3, Agricole_1990_2019: 8.53, foret_1990_2019: -21.45},
+            {code_insee: "5168", population: 739, superficie: 2440, nom_offici: "Sigoyer", Urbain_1990_2019: 6.94, Agricole_1990_2019: 17.03, foret_1990_2019: -26.22},
+            {code_insee: "84072", population: 6272, superficie: 3790, nom_offici: "Mazan", Urbain_1990_2019: 15.57, Agricole_1990_2019: -25.19, foret_1990_2019: 8.86},
+            {code_insee: "83082", population: 1720, superficie: 3400, nom_offici: "Montferrat", Urbain_1990_2019: 6.56, Agricole_1990_2019: 2.78, foret_1990_2019: -9.5},
+            {code_insee: "6124", population: 57, superficie: 460, nom_offici: "Saint-Léger", Urbain_1990_2019: 8.2, Agricole_1990_2019: 0, foret_1990_2019: -8.24},
+            {code_insee: "84050", population: 1664, superficie: 4800, nom_offici: "Gordes", Urbain_1990_2019: 13.48, Agricole_1990_2019: 12.2, foret_1990_2019: -29.01},
+            {code_insee: "13052", population: 2779, superficie: 1680, nom_offici: "Maillane", Urbain_1990_2019: 19.63, Agricole_1990_2019: -25.68, foret_1990_2019: 4.24},
+            {code_insee: "84061", population: 321, superficie: 930, nom_offici: "Lagarde-Paréol", Urbain_1990_2019: 19.08, Agricole_1990_2019: -13.88, foret_1990_2019: -5.19},
+            {code_insee: "83075", population: 625, superficie: 2890, nom_offici: "Les Mayons", Urbain_1990_2019: 9.05, Agricole_1990_2019: 8.68, foret_1990_2019: -18.79},
+            {code_insee: "6072", population: 137, superficie: 4060, nom_offici: "Ilonse", Urbain_1990_2019: 3.64, Agricole_1990_2019: 3.18, foret_1990_2019: -8.64},
+            {code_insee: "6045", population: 80, superficie: 1080, nom_offici: "Collongues", Urbain_1990_2019: 11.48, Agricole_1990_2019: 22.95, foret_1990_2019: -36.07},
+            {code_insee: "73157", population: 2879, superficie: 7100, nom_offici: "Modane", Urbain_1990_2019: 0, Agricole_1990_2019: 0, foret_1990_2019: 60},
+            {code_insee: "84123", population: 1348, superficie: 11120, nom_offici: "Sault", Urbain_1990_2019: 5.93, Agricole_1990_2019: 12, foret_1990_2019: -19.17},
+            {code_insee: "4183", population: 176, superficie: 620, nom_offici: "Saint-Julien-du-Verdon", Urbain_1990_2019: 15.81, Agricole_1990_2019: 11.29, foret_1990_2019: -27.27},
+            {code_insee: "4203", population: 451, superficie: 2960, nom_offici: "Selonnet", Urbain_1990_2019: 11.43, Agricole_1990_2019: 14.42, foret_1990_2019: -28.3},
+            {code_insee: "6005", population: 180, superficie: 1770, nom_offici: "Ascros", Urbain_1990_2019: 6.27, Agricole_1990_2019: 8.27, foret_1990_2019: -13.54},
+            {code_insee: "84003", population: 10297, superficie: 4460, nom_offici: "Apt", Urbain_1990_2019: 8.26, Agricole_1990_2019: 6, foret_1990_2019: -17.49},
+            {code_insee: "4138", population: 278, superficie: 1050, nom_offici: "Niozelles", Urbain_1990_2019: 8.82, Agricole_1990_2019: -4.5, foret_1990_2019: -6.29},
+            {code_insee: "84064", population: 3831, superficie: 1740, nom_offici: "Lapalud", Urbain_1990_2019: 28.07, Agricole_1990_2019: -31.7, foret_1990_2019: 1.09},
+            {code_insee: "6031", population: 1276, superficie: 740, nom_offici: "Cantaron", Urbain_1990_2019: 20.24, Agricole_1990_2019: 3.71, foret_1990_2019: -27.71},
+            {code_insee: "84126", population: 773, superficie: 2100, nom_offici: "Séguret", Urbain_1990_2019: 28.87, Agricole_1990_2019: -27.24, foret_1990_2019: -5.26},
+            {code_insee: "83079", population: 1502, superficie: 4530, nom_offici: "La Môle", Urbain_1990_2019: 10.56, Agricole_1990_2019: 6.46, foret_1990_2019: -21.23},
+            {code_insee: "13023", population: 4847, superficie: 2260, nom_offici: "Ceyreste", Urbain_1990_2019: 6.77, Agricole_1990_2019: 6.93, foret_1990_2019: -15.7},
+            {code_insee: "4035", population: 293, superficie: 2850, nom_offici: "Brunet", Urbain_1990_2019: 4.5, Agricole_1990_2019: -3.25, foret_1990_2019: -7.67},
+            {code_insee: "4054", population: 74, superficie: 1050, nom_offici: "Châteauredon", Urbain_1990_2019: 4.3, Agricole_1990_2019: 6.87, foret_1990_2019: -18.13},
+            {code_insee: "5063", population: 479, superficie: 12690, nom_offici: "La Grave", Urbain_1990_2019: 4.62, Agricole_1990_2019: 0.46, foret_1990_2019: -8.78},
+            {code_insee: "5070", population: 3566, superficie: 2350, nom_offici: "Laragne-Montéglin", Urbain_1990_2019: 7.72, Agricole_1990_2019: 3.04, foret_1990_2019: -9.14},
+            {code_insee: "13088", population: 5205, superficie: 2300, nom_offici: "Le Rove", Urbain_1990_2019: 30.96, Agricole_1990_2019: 3.5, foret_1990_2019: -35.15},
+            {code_insee: "5007", population: 343, superficie: 7260, nom_offici: "Arvieux", Urbain_1990_2019: 5.89, Agricole_1990_2019: 3.36, foret_1990_2019: -18.45},
+            {code_insee: "26192", population: 269, superficie: 1280, nom_offici: "Montbrison-sur-Lez", Urbain_1990_2019: 9.61, Agricole_1990_2019: 14.18, foret_1990_2019: -29.3},
+            {code_insee: "6019", population: 1664, superficie: 1020, nom_offici: "Blausasc", Urbain_1990_2019: 31, Agricole_1990_2019: 5.78, foret_1990_2019: -40.22},
+            {code_insee: "26180", population: 209, superficie: 920, nom_offici: "Mérindol-les-Oliviers", Urbain_1990_2019: 11.87, Agricole_1990_2019: -16.48, foret_1990_2019: -0.56},
+            {code_insee: "30011", population: 8694, superficie: 1760, nom_offici: "Les Angles", Urbain_1990_2019: 3.33, Agricole_1990_2019: -9, foret_1990_2019: -32.33},
+            {code_insee: "4242", population: 4386, superficie: 2560, nom_offici: "Villeneuve", Urbain_1990_2019: 4.24, Agricole_1990_2019: 10.51, foret_1990_2019: -17.53},
+            {code_insee: "6014", population: 961, superficie: 630, nom_offici: "Bendejun", Urbain_1990_2019: 9.43, Agricole_1990_2019: 9.29, foret_1990_2019: -17.71},
+            {code_insee: "4032", population: 134, superficie: 1170, nom_offici: "Braux", Urbain_1990_2019: 13.82, Agricole_1990_2019: 20, foret_1990_2019: -38.45},
+            {code_insee: "83020", population: 47, superficie: 2540, nom_offici: "Le Bourguet", Urbain_1990_2019: 4.27, Agricole_1990_2019: 3.69, foret_1990_2019: -15.66},
+            {code_insee: "13029", population: 1619, superficie: 1490, nom_offici: "Cornillon-Confoux", Urbain_1990_2019: 19.51, Agricole_1990_2019: 3.08, foret_1990_2019: -22.27},
+            {code_insee: "84117", population: 339, superficie: 820, nom_offici: "Saint-Roman-de-Malegarde", Urbain_1990_2019: 21, Agricole_1990_2019: -55.69, foret_1990_2019: 23},
+            {code_insee: "84083", population: 2530, superficie: 2610, nom_offici: "Mornas", Urbain_1990_2019: 14.09, Agricole_1990_2019: -1.89, foret_1990_2019: -10.21},
+            {code_insee: "13006", population: 1537, superficie: 2170, nom_offici: "Aureille", Urbain_1990_2019: 14.18, Agricole_1990_2019: -2.85, foret_1990_2019: -11.77},
+            {code_insee: "83028", population: 2069, superficie: 4930, nom_offici: "Callas", Urbain_1990_2019: 16.78, Agricole_1990_2019: 10.64, foret_1990_2019: -28.27},
+            {code_insee: "5115", population: 467, superficie: 640, nom_offici: "Remollon", Urbain_1990_2019: 11.09, Agricole_1990_2019: -12.36, foret_1990_2019: 0.22},
+            {code_insee: "83067", population: 4349, superficie: 4040, nom_offici: "Gonfaron", Urbain_1990_2019: 18.11, Agricole_1990_2019: -12.35, foret_1990_2019: -9.5},
+            {code_insee: "5082", population: 169, superficie: 60, nom_offici: "Mont-Dauphin", Urbain_1990_2019: 29.15, Agricole_1990_2019: -29.31, foret_1990_2019: -1.85},
+            {code_insee: "84051", population: 1067, superficie: 2380, nom_offici: "Goult", Urbain_1990_2019: 10.28, Agricole_1990_2019: 6.15, foret_1990_2019: -19.53},
+            {code_insee: "6109", population: 933, superficie: 400, nom_offici: "La Roquette-sur-Var", Urbain_1990_2019: 12.57, Agricole_1990_2019: 6.43, foret_1990_2019: -24.86},
+            {code_insee: "84070", population: 1952, superficie: 1190, nom_offici: "Malemort-du-Comtat", Urbain_1990_2019: 3.25, Agricole_1990_2019: -10, foret_1990_2019: 6.39},
+            {code_insee: "84039", population: 6245, superficie: 3280, nom_offici: "Courthézon", Urbain_1990_2019: 23.83, Agricole_1990_2019: -29.08, foret_1990_2019: 4.37},
+            {code_insee: "26211", population: 1371, superficie: 1820, nom_offici: "Montségur-sur-Lauzon", Urbain_1990_2019: 3.35, Agricole_1990_2019: 20.26, foret_1990_2019: -32.3},
+            {code_insee: "4188", population: 904, superficie: 750, nom_offici: "Saint-Maime", Urbain_1990_2019: 8, Agricole_1990_2019: 7, foret_1990_2019: -20},
+            {code_insee: "5158", population: 132, superficie: 2210, nom_offici: "Le Saix", Urbain_1990_2019: 1.82, Agricole_1990_2019: 11.95, foret_1990_2019: -15.18},
+            {code_insee: "26369", population: 67, superficie: 2610, nom_offici: "Verclause", Urbain_1990_2019: 4.79, Agricole_1990_2019: 8.5, foret_1990_2019: -14.35},
+            {code_insee: "13014", population: 13941, superficie: 4360, nom_offici: "Berre-l'Étang", Urbain_1990_2019: 6.69, Agricole_1990_2019: 9.68, foret_1990_2019: -2.24},
+            {code_insee: "5119", population: 663, superficie: 3030, nom_offici: "Risoul", Urbain_1990_2019: 6.3, Agricole_1990_2019: 8.13, foret_1990_2019: -18.09},
+            {code_insee: "6104", population: 12419, superficie: 930, nom_offici: "Roquebrune-Cap-Martin", Urbain_1990_2019: 13.64, Agricole_1990_2019: 1.08, foret_1990_2019: -18.42},
+            {code_insee: "4158", population: 388, superficie: 2810, nom_offici: "Quinson", Urbain_1990_2019: 5.02, Agricole_1990_2019: 19, foret_1990_2019: -24.8},
+            {code_insee: "5162", population: 1375, superficie: 790, nom_offici: "La Saulce", Urbain_1990_2019: 10.6, Agricole_1990_2019: 4.62, foret_1990_2019: -12.38},
+            {code_insee: "6056", population: 130, superficie: 8140, nom_offici: "Entraunes", Urbain_1990_2019: 2.11, Agricole_1990_2019: 0.41, foret_1990_2019: -1.68},
+            {code_insee: "26235", population: 13909, superficie: 4960, nom_offici: "Pierrelatte", Urbain_1990_2019: 19.57, Agricole_1990_2019: 8.57, foret_1990_2019: 3.14},
+            {code_insee: "5149", population: 369, superficie: 680, nom_offici: "Saint-Léger-les-Mélèzes", Urbain_1990_2019: 12.98, Agricole_1990_2019: 25.45, foret_1990_2019: -39.67},
+            {code_insee: "5017", population: 2611, superficie: 2800, nom_offici: "La Bâtie-Neuve", Urbain_1990_2019: 6.24, Agricole_1990_2019: 7.93, foret_1990_2019: -14.28},
+            {code_insee: "5023", population: 10748, superficie: 2810, nom_offici: "Briançon", Urbain_1990_2019: 29.18, Agricole_1990_2019: 0.49, foret_1990_2019: -32.73},
+            {code_insee: "13105", population: 6829, superficie: 3060, nom_offici: "Sénas", Urbain_1990_2019: 8.02, Agricole_1990_2019: -7.4, foret_1990_2019: -1.44},
+            {code_insee: "6142", population: 303, superficie: 460, nom_offici: "Touët-de-l'Escarène", Urbain_1990_2019: 16.12, Agricole_1990_2019: -1.65, foret_1990_2019: -13.47},
+            {code_insee: "4113", population: 460, superficie: 3220, nom_offici: "Marcoux", Urbain_1990_2019: 6.01, Agricole_1990_2019: 8.36, foret_1990_2019: -19.94},
+            {code_insee: "4227", population: 318, superficie: 2340, nom_offici: "Vachères", Urbain_1990_2019: 2.74, Agricole_1990_2019: 18.18, foret_1990_2019: -22.3},
+            {code_insee: "84015", population: 307, superficie: 2820, nom_offici: "Beaumont-du-Ventoux", Urbain_1990_2019: 7.98, Agricole_1990_2019: 11.48, foret_1990_2019: -19.47},
+            {code_insee: "83113", population: 2399, superficie: 7590, nom_offici: "Saint-Julien", Urbain_1990_2019: 8.97, Agricole_1990_2019: 14.2, foret_1990_2019: -23.16},
+        ];
+
+        // Variables globales
+        let filteredData = [...communesData];
+        let foretDistributionChart, topForetChart, foretEvolutionChart;
+
+        // Initialisation du tableau de bord
+        document.addEventListener('DOMContentLoaded', function() {
+            updateStatistics();
+            renderCommunesTable();
+            initializeCharts();
+            setupEventListeners();
+            addExportButton();
+        });
+
+        // Mise à jour des statistiques
+        function updateStatistics() {
+            const totalPopulation = filteredData.reduce((sum, commune) => sum + commune.population, 0);
+            const communesAugmentation = filteredData.filter(c => c.foret_1990_2019 > 0).length;
+            const avgForetChange = filteredData.reduce((sum, commune) => sum + commune.foret_1990_2019, 0) / filteredData.length;
+            document.getElementById('totalPopulation').textContent = totalPopulation.toLocaleString();
+            document.getElementById('communesAugmentation').textContent = communesAugmentation;
+            document.getElementById('avgForetChange').textContent = avgForetChange.toFixed(2) + '%';
+            document.getElementById('communeCount').textContent = filteredData.length;
+            document.getElementById('displayedCount').textContent = filteredData.length;
+            updateForestIndicators();
+        }
+
+        // Mise à jour des indicateurs forestiers
+        function updateForestIndicators() {
+            const communesAugmentation = filteredData.filter(c => c.foret_1990_2019 > 0).length;
+            const totalCommunes = filteredData.length;
+            const avgForetChange = filteredData.reduce((sum, commune) => sum + commune.foret_1990_2019, 0) / filteredData.length;
+
+            const maxIncrease = filteredData.reduce((max, commune) =>
+                commune.foret_1990_2019 > max.foret_1990_2019 ? commune : max, filteredData[0]);
+            const maxDecrease = filteredData.reduce((min, commune) =>
+                commune.foret_1990_2019 < min.foret_1990_2019 ? commune : min, filteredData[0]);
+
+            const progressBar = document.getElementById('foretProgress');
+            const progressText = document.getElementById('foretProgressText');
+            const progressValue = Math.min(Math.max(avgForetChange + 50, 0), 100);
+            progressBar.style.width = progressValue + '%';
+            progressText.textContent = avgForetChange.toFixed(2) + '%';
+
+            document.getElementById('communesAugmentationCount').textContent = communesAugmentation;
+            document.getElementById('totalCommunesCount').textContent = totalCommunes;
+            document.getElementById('maxIncreaseCommune').textContent = maxIncrease.nom_offici;
+            document.getElementById('maxIncreaseValue').textContent = maxIncrease.foret_1990_2019.toFixed(2) + '%';
+            document.getElementById('maxDecreaseCommune').textContent = maxDecrease.nom_offici;
+            document.getElementById('maxDecreaseValue').textContent = maxDecrease.foret_1990_2019.toFixed(2) + '%';
+        }
+
+        // Rendu du tableau des communes
+        function renderCommunesTable() {
+            const tableBody = document.getElementById('communesTableBody');
+            tableBody.innerHTML = '';
+            filteredData.forEach(commune => {
+                const row = document.createElement('tr');
+                const foretClass = commune.foret_1990_2019 >= 0 ? 'positive' : 'negative';
+                const urbanClass = commune.Urbain_1990_2019 >= 0 ? 'positive' : 'negative';
+                const agricoleClass = commune.Agricole_1990_2019 >= 0 ? 'positive' : 'negative';
+
+                row.innerHTML = `
+                    <td>${commune.code_insee}</td>
+                    <td>${commune.nom_offici}</td>
+                    <td>${commune.population.toLocaleString()}</td>
+                    <td>${commune.superficie.toLocaleString()}</td>
+                    <td class="${foretClass}">${commune.foret_1990_2019.toFixed(2)}%</td>
+                    <td class="${urbanClass}">${commune.Urbain_1990_2019.toFixed(2)}%</td>
+                    <td class="${agricoleClass}">${commune.Agricole_1990_2019.toFixed(2)}%</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-primary" onclick="showCommuneDetail('${commune.code_insee}')">
+                            <i class="fas fa-info-circle"></i>
+                        </button>
+                    </td>
+                `;
+                tableBody.appendChild(row);
+            });
+        }
+
+        // Initialisation des graphiques
+        function initializeCharts() {
+            const foretDistributionCtx = document.getElementById('foretDistributionChart').getContext('2d');
+            foretDistributionChart = new Chart(foretDistributionCtx, {
+                type: 'pie',
+                data: {
+                    labels: ['Augmentation', 'Diminution', 'Stable'],
+                    datasets: [{
+                        data: calculateForetDistribution(),
+                        backgroundColor: [
+                            'rgba(46, 204, 113, 0.7)',
+                            'rgba(231, 76, 60, 0.7)',
+                            'rgba(241, 196, 15, 0.7)'
+                        ],
+                        borderColor: [
+                            'rgba(46, 204, 113, 1)',
+                            'rgba(231, 76, 60, 1)',
+                            'rgba(241, 196, 15, 1)'
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom' },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const label = context.label || '';
+                                    const value = context.raw || 0;
+                                    const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                    const percentage = Math.round((value / total) * 100);
+                                    return `${label}: ${value} communes (${percentage}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            const topForetCtx = document.getElementById('topForetChart').getContext('2d');
+            topForetChart = new Chart(topForetCtx, {
+                type: 'bar',
+                data: {
+                    labels: getTopForetCommunes().map(c => c.nom_offici),
+                    datasets: [{
+                        label: 'Évolution forêt (%)',
+                        data: getTopForetCommunes().map(c => c.foret_1990_2019),
+                        backgroundColor: 'rgba(46, 204, 113, 0.7)',
+                        borderColor: 'rgba(46, 204, 113, 1)',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    indexAxis: 'y',
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Évolution (%)'
+                            }
+                        }
+                    }
+                }
+            });
+
+            const foretEvolutionCtx = document.getElementById('foretEvolutionChart').getContext('2d');
+            foretEvolutionChart = new Chart(foretEvolutionCtx, {
+                type: 'scatter',
+                data: {
+                    datasets: [{
+                        label: 'Communes',
+                        data: filteredData.map(commune => ({
+                            x: commune.population,
+                            y: commune.foret_1990_2019,
+                            commune: commune.nom_offici
+                        })),
+                        backgroundColor: filteredData.map(commune =>
+                            commune.foret_1990_2019 >= 0 ? 'rgba(46, 204, 113, 0.7)' : 'rgba(231, 76, 60, 0.7)'
+                        ),
+                        borderColor: filteredData.map(commune =>
+                            commune.foret_1990_2019 >= 0 ? 'rgba(46, 204, 113, 1)' : 'rgba(231, 76, 60, 1)'
+                        ),
+                        borderWidth: 1,
+                        pointRadius: 5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            type: 'logarithmic',
+                            title: {
+                                display: true,
+                                text: 'Population (échelle logarithmique)'
+                            }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: 'Évolution forêt (%)'
+                            }
+                        }
+                    },
+                    plugins: {
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const point = context.raw;
+                                    return `${point.commune}: ${point.y.toFixed(2)}%`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Calcul de la répartition par évolution forestière
+        function calculateForetDistribution() {
+            const augmentation = filteredData.filter(c => c.foret_1990_2019 > 1).length;
+            const diminution = filteredData.filter(c => c.foret_1990_2019 < -1).length;
+            const stable = filteredData.filter(c => c.foret_1990_2019 >= -1 && c.foret_1990_2019 <= 1).length;
+            return [augmentation, diminution, stable];
+        }
+
+        // Obtention des top 10 communes avec augmentation forestière
+        function getTopForetCommunes() {
+            return filteredData
+                .filter(c => c.foret_1990_2019 > 0)
+                .sort((a, b) => b.foret_1990_2019 - a.foret_1990_2019)
+                .slice(0, 10);
+        }
+
+        // Configuration des écouteurs d'événements
+        function setupEventListeners() {
+            document.getElementById('populationFilter').addEventListener('change', applyFilters);
+            document.getElementById('superficieFilter').addEventListener('change', applyFilters);
+            document.getElementById('foretFilter').addEventListener('change', applyFilters);
+            document.getElementById('searchCommune').addEventListener('input', applyFilters);
+            document.getElementById('resetFilters').addEventListener('click', function() {
+                document.getElementById('populationFilter').value = 'all';
+                document.getElementById('superficieFilter').value = 'all';
+                document.getElementById('foretFilter').value = 'all';
+                document.getElementById('searchCommune').value = '';
+                applyFilters();
+            });
+        }
+
+        // Application des filtres
+        function applyFilters() {
+            const populationFilter = document.getElementById('populationFilter').value;
+            const superficieFilter = document.getElementById('superficieFilter').value;
+            const foretFilter = document.getElementById('foretFilter').value;
+            const searchTerm = document.getElementById('searchCommune').value.toLowerCase();
+
+            filteredData = communesData.filter(commune => {
+                if (populationFilter === 'small' && commune.population >= 1000) return false;
+                if (populationFilter === 'medium' && (commune.population < 1000 || commune.population >= 10000)) return false;
+                if (populationFilter === 'large' && commune.population < 10000) return false;
+
+                if (superficieFilter === 'small' && commune.superficie >= 1000) return false;
+                if (superficieFilter === 'medium' && (commune.superficie < 1000 || commune.superficie >= 5000)) return false;
+                if (superficieFilter === 'large' && commune.superficie < 5000) return false;
+
+                if (foretFilter === 'positive' && commune.foret_1990_2019 <= 0) return false;
+                if (foretFilter === 'negative' && commune.foret_1990_2019 >= 0) return false;
+                if (foretFilter === 'stable' && (commune.foret_1990_2019 < -1 || commune.foret_1990_2019 > 1)) return false;
+
+                if (searchTerm && !commune.nom_offici.toLowerCase().includes(searchTerm)) return false;
+
+                return true;
+            });
+
+            updateStatistics();
+            renderCommunesTable();
+            updateCharts();
+        }
+
+        // Mise à jour des graphiques
+        function updateCharts() {
+            if (foretDistributionChart) {
+                foretDistributionChart.data.datasets[0].data = calculateForetDistribution();
+                foretDistributionChart.update();
+            }
+            if (topForetChart) {
+                topForetChart.data.labels = getTopForetCommunes().map(c => c.nom_offici);
+                topForetChart.data.datasets[0].data = getTopForetCommunes().map(c => c.foret_1990_2019);
+                topForetChart.update();
+            }
+            if (foretEvolutionChart) {
+                foretEvolutionChart.data.datasets[0].data = filteredData.map(commune => ({
+                    x: commune.population,
+                    y: commune.foret_1990_2019,
+                    commune: commune.nom_offici
+                }));
+                foretEvolutionChart.data.datasets[0].backgroundColor = filteredData.map(commune =>
+                    commune.foret_1990_2019 >= 0 ? 'rgba(46, 204, 113, 0.7)' : 'rgba(231, 76, 60, 0.7)'
+                );
+                foretEvolutionChart.data.datasets[0].borderColor = filteredData.map(commune =>
+                    commune.foret_1990_2019 >= 0 ? 'rgba(46, 204, 113, 1)' : 'rgba(231, 76, 60, 1)'
+                );
+                foretEvolutionChart.update();
+            }
+        }
+
+        // Fonction pour afficher les détails d'une commune
+        function showCommuneDetail(codeInsee) {
+            const commune = communesData.find(c => c.code_insee === codeInsee);
+            if (commune) {
+                const modalContent = `
+                    <div class="modal fade" id="communeModal" tabindex="-1">
+                        <div class="modal-dialog modal-lg">
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <h5 class="modal-title">${commune.nom_offici}</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <p><strong>Code INSEE:</strong> ${commune.code_insee}</p>
+                                            <p><strong>Population:</strong> ${commune.population.toLocaleString()} hab.</p>
+                                            <p><strong>Superficie:</strong> ${commune.superficie.toLocaleString()} ha</p>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <p><strong>Évolution forêt (1990-2019):</strong>
+                                                <span class="${commune.foret_1990_2019 >= 0 ? 'positive' : 'negative'}">
+                                                    ${commune.foret_1990_2019.toFixed(2)}%
+                                                </span>
+                                            </p>
+                                            <p><strong>Évolution urbaine:</strong>
+                                                <span class="${commune.Urbain_1990_2019 >= 0 ? 'positive' : 'negative'}">
+                                                    ${commune.Urbain_1990_2019.toFixed(2)}%
+                                                </span>
+                                            </p>
+                                            <p><strong>Évolution agricole:</strong>
+                                                <span class="${commune.Agricole_1990_2019 >= 0 ? 'positive' : 'negative'}">
+                                                    ${commune.Agricole_1990_2019.toFixed(2)}%
+                                                </span>
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <div class="mt-3">
+                                        <h6>Analyse de l'évolution forestière</h6>
+                                        <p>${getForestAnalysis(commune)}</p>
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                if (!document.getElementById('communeModal')) {
+                    document.body.insertAdjacentHTML('beforeend', modalContent);
+                }
+
+                const modal = new bootstrap.Modal(document.getElementById('communeModal'));
+                modal.show();
+            }
+        }
+
+        // Fonction pour générer l'analyse forestière
+        function getForestAnalysis(commune) {
+            const evolution = commune.foret_1990_2019;
+            if (evolution > 10) {
+                return `Cette commune connaît une forte augmentation de ses surfaces forestières (+${evolution.toFixed(2)}%), ce qui pourrait indiquer une reforestation active ou une déprise agricole.`;
+            } else if (evolution > 0) {
+                return `Légère augmentation des surfaces forestières (+${evolution.toFixed(2)}%), témoignant d'une dynamique positive pour la biodiversité.`;
+            } else if (evolution > -10) {
+                return `Diminution modérée des surfaces forestières (${evolution.toFixed(2)}%), pouvant résulter de l'expansion urbaine ou de changements d'usage des sols.`;
+            } else {
+                return `Forte diminution des surfaces forestières (${evolution.toFixed(2)}%), nécessitant une attention particulière pour la préservation des écosystèmes.`;
+            }
+        }
+
+        // Fonction pour exporter les données
+        function exportData() {
+            const csvContent = "data:text/csv;charset=utf-8,"
+                + "Code INSEE,Commune,Population,Superficie (ha),Évolution Forêt (%),Évolution Urbaine (%),Évolution Agricole (%)\n"
+                + filteredData.map(commune =>
+                    `"${commune.code_insee}","${commune.nom_offici}",${commune.population},${commune.superficie},${commune.foret_1990_2019},${commune.Urbain_1990_2019},${commune.Agricole_1990_2019}`
+                ).join("\n");
+
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", "evolution_foret_communes.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // Ajouter un bouton d'export dans le tableau
+        function addExportButton() {
+            const tableHeader = document.querySelector('.card-header span');
+            if (tableHeader) {
+                const exportButton = document.createElement('button');
+                exportButton.className = 'btn btn-sm btn-success ms-2';
+                exportButton.innerHTML = '<i class="fas fa-download me-1"></i>Exporter CSV';
+                exportButton.onclick = exportData;
+                tableHeader.parentNode.appendChild(exportButton);
+            }
+        }
+    </script>
+</body>
+</html>
